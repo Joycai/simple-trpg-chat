@@ -72,6 +72,27 @@ function cleanEffortMap(map?: Partial<Record<typeof EFFORTS[number], string | nu
   return Object.keys(cleaned).length ? cleaned : undefined;
 }
 
+function cleanReasoning(reasoning?: ProtocolConfig['reasoning']): ProtocolConfig['reasoning'] {
+  if (!reasoning) return undefined;
+  const cleaned: NonNullable<ProtocolConfig['reasoning']> = {};
+  for (const [k, v] of Object.entries(reasoning) as [keyof NonNullable<ProtocolConfig['reasoning']>, unknown][]) {
+    if (v !== undefined) (cleaned as Record<string, unknown>)[k] = v;
+  }
+  return Object.keys(cleaned).length ? cleaned : undefined;
+}
+
+function cleanCapabilities(capabilities?: ProtocolConfig['capabilities']): ProtocolConfig['capabilities'] {
+  if (!capabilities) return undefined;
+  const cleaned: NonNullable<ProtocolConfig['capabilities']> = {};
+  for (const [k, v] of Object.entries(capabilities) as [keyof NonNullable<ProtocolConfig['capabilities']>, unknown][]) {
+    if (k === 'effortMap') continue;
+    if (v !== undefined) (cleaned as Record<string, unknown>)[k] = v;
+  }
+  const effortMap = cleanEffortMap(capabilities.effortMap);
+  if (effortMap) cleaned.effortMap = effortMap;
+  return Object.keys(cleaned).length ? cleaned : undefined;
+}
+
 /** Update or clear a single effort mapping without leaving empty strings trapped in state. */
 export function setEffortMapping(config: ProtocolConfig, effort: typeof EFFORTS[number], value: string | number | undefined): ProtocolConfig {
   const nextMap = { ...config.capabilities?.effortMap };
@@ -80,10 +101,7 @@ export function setEffortMapping(config: ProtocolConfig, effort: typeof EFFORTS[
   } else {
     nextMap[effort] = value;
   }
-  const effortMap = cleanEffortMap(nextMap);
-  const capabilities = { ...config.capabilities, effortMap };
-  const hasCaps = Object.values(capabilities).some(v => v !== undefined);
-  return { ...config, capabilities: hasCaps ? capabilities : undefined };
+  return { ...config, capabilities: cleanCapabilities({ ...config.capabilities, effortMap: nextMap }) };
 }
 
 /** Strip invalid empty effort entries and drop unparseable inactive protocol drafts before saving. */
@@ -94,10 +112,11 @@ export function sanitizeModelSettings(
   const out: Partial<Record<Protocol, ProtocolConfig>> = {};
   for (const [proto, cfg] of Object.entries(settings) as [Protocol, ProtocolConfig | undefined][]) {
     if (!cfg) continue;
-    const cleanedMap = cleanEffortMap(cfg.capabilities?.effortMap);
-    const caps = cfg.capabilities ? { ...cfg.capabilities, effortMap: cleanedMap } : undefined;
-    const hasCaps = caps && Object.values(caps).some(v => v !== undefined);
-    const normalized: ProtocolConfig = { ...cfg, capabilities: hasCaps ? caps : undefined };
+    const normalized: ProtocolConfig = {
+      ...cfg,
+      reasoning: cleanReasoning(cfg.reasoning),
+      capabilities: cleanCapabilities(cfg.capabilities),
+    };
     if (proto === activeProtocol || protocolConfigSchema.safeParse(normalized).success) {
       out[proto] = normalized;
     }
@@ -107,32 +126,44 @@ export function sanitizeModelSettings(
 
 /** Keep custom wire mappings when revisiting an effort; remove contradictory switches. */
 export function selectReasoningEffort(config: ProtocolConfig, effort?: typeof EFFORTS[number]): ProtocolConfig {
-  const reasoning = { ...config.reasoning, effort, enabled: undefined, budgetTokens: undefined };
+  const reasoning = cleanReasoning({ ...config.reasoning, effort, enabled: undefined, budgetTokens: undefined });
   const nextMap = { ...config.capabilities?.effortMap };
   const budget = config.capabilities?.thinkingDialect === 'budget';
   if (budget && config.reasoning?.effort && config.reasoning.budgetTokens !== undefined) {
     nextMap[config.reasoning.effort] = config.reasoning.budgetTokens;
   }
   if (!effort) {
-    const effortMap = cleanEffortMap(nextMap);
-    const capabilities = { ...config.capabilities, effortMap };
-    const hasCaps = Object.values(capabilities).some(v => v !== undefined);
-    return { ...config, reasoning: undefined, capabilities: hasCaps ? capabilities : undefined };
+    return { ...config, reasoning, capabilities: cleanCapabilities({ ...config.capabilities, effortMap: nextMap }) };
   }
   if (nextMap[effort] === undefined || (typeof nextMap[effort] === 'string' && nextMap[effort].trim() === '')) {
-    nextMap[effort] = budget ? 1024 : effort;
+    nextMap[effort] = budget
+      ? (effort === 'off' ? 0 : 1024)
+      : effort === 'off' && (config.protocol === 'responses' || config.protocol === 'chat')
+        ? 'none'
+        : effort;
   }
-  const effortMap = cleanEffortMap(nextMap);
-  // Empty reasoning must be absent: some adapters interpret its presence as enabled.
-  const hasReasoning = Object.values(reasoning).some(v => v !== undefined);
-  return { ...config, reasoning: hasReasoning ? reasoning : undefined,
-    capabilities: { ...config.capabilities, effortMap } };
+  return {
+    ...config,
+    reasoning,
+    capabilities: cleanCapabilities({ ...config.capabilities, effortMap: nextMap }),
+  };
 }
 
 export function setThinkingEnabled(config: ProtocolConfig, enabled?: boolean): ProtocolConfig {
   // An explicit switch owns the on/off decision; an incompatible effort must not override it.
   const effort = config.reasoning?.effort;
   const clearEffort = enabled === false || (enabled === true && effort === 'off');
-  const reasoning = { ...config.reasoning, enabled, ...(clearEffort ? { effort: undefined } : {}) };
-  return { ...config, reasoning: Object.values(reasoning).some(v => v !== undefined) ? reasoning : undefined };
+  const reasoning = cleanReasoning({ ...config.reasoning, enabled, ...(clearEffort ? { effort: undefined } : {}) });
+  return { ...config, reasoning };
+}
+
+export function setTemperatureCapability(config: ProtocolConfig, temperature?: boolean): ProtocolConfig {
+  return { ...config, capabilities: cleanCapabilities({ ...config.capabilities, temperature }) };
+}
+
+export function setReasoningOption(
+  config: ProtocolConfig,
+  patch: Partial<Pick<NonNullable<ProtocolConfig['reasoning']>, 'summary' | 'includeThoughts' | 'display'>>,
+): ProtocolConfig {
+  return { ...config, reasoning: cleanReasoning({ ...config.reasoning, ...patch }) };
 }

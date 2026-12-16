@@ -8,8 +8,8 @@ test('image service type, native parameters, key retention and deletion', async 
   await section.getByLabel('服务名称', { exact: true }).fill(name);
   await section.getByLabel('模型类型', { exact: true }).click();
   await page.getByRole('option', { name: 'wan2.7-image-pro', exact: true }).click();
-  await expect(section.getByLabel('协议', { exact: true })).toContainText('DashScope');
-  await expect(section.getByLabel('生成尺寸', { exact: true })).toContainText('1024x1024');
+  await expect(section.getByLabel('协议', { exact: true })).toContainText('DashScope（异步）');
+  await expect(section.getByLabel('生成尺寸', { exact: true })).toContainText('2K');
   await section.getByLabel('模型类型', { exact: true }).click();
   await page.getByRole('option', { name: 'Gemini Image · Nano Banana 2.1', exact: true }).click();
   await expect(section.getByLabel('协议', { exact: true })).toContainText('Gemini');

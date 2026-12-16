@@ -52,7 +52,7 @@ Effort settings are **explicit capability declarations**, not an automatic model
 }
 ```
 
-Reasoning output can also be requested explicitly with Responses `reasoning.summary`, Gemini `reasoning.includeThoughts`, and Messages `reasoning.display`; options are rejected on the wrong family. Business temperature defaults are omitted where declared unsupported or incompatible with Messages thinking, while explicitly conflicting temperature requests fail.
+Reasoning output can also be requested explicitly with Responses `reasoning.summary`, Gemini `reasoning.includeThoughts`, and Messages `reasoning.display`; options are rejected on the wrong family. Business temperature defaults are omitted where declared unsupported, incompatible with Messages thinking, or when Chat/Responses reasoning is active without explicitly declaring `capabilities.temperature: true`, while explicitly conflicting temperature requests fail.
 
 Unset means no extra parameter. `off` is distinct from `low`; each must have its own supported mapping when requested. Thinking on/off, effort, token budget and opaque continuation are separate concerns. Supported dialect declarations include Chat `thinking`/`enable_thinking`, Messages `adaptive`/`budget`/`thinking`, and Gemini `level`/`budget`. Budget reasoning must fit inside the output budget. Unsupported or contradictory settings fail before an HTTP request. Generic gateways are not presumed to support every field of an official endpoint.
 
@@ -103,4 +103,4 @@ That check requires a local database with the migration applied; it creates and 
 
 Offline protocol tests and a local database/browser check do not certify an arbitrary platform × route × model combination. No paid provider probes were run for this implementation. Native server tools, multimodal inputs, automatic capability discovery, credential schemes such as AWS SigV4 and provider-specific protocol extensions remain outside this foundation's scope.
 
-The follow-up [implementation review](../../plans/llm-protocol-review.md) records compatibility fixes and regression evidence. Connection probes with saved reasoning/output budgets use those settings rather than the legacy five-token limit; their existing ten-second deadline remains in force.
+The follow-up [implementation review](../../plans/llm-protocol-review.md) records compatibility fixes and regression evidence. Connection probes apply the model's configured output limit when set and no longer force a five-token limit, avoiding false empty-response failures on default-reasoning models; their existing ten-second deadline remains in force.

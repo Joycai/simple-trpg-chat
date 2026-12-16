@@ -2124,7 +2124,17 @@
     "useCatalog": "Refresh the page and use the Vendor / Model editor.",
     "presetChina": "Defaults to the China (Beijing) pay-as-you-go API. Edit endpoints for other regions or workspaces.",
     "presetQwenPlan": "Token Plan Personal Edition (Beijing): use its dedicated API key, not a pay-as-you-go or Coding Plan key.",
-    "presetArkPlan": "Agent Plan (Beijing): use its dedicated API key. Pay-as-you-go and Coding Plan use different configurations."
+    "presetArkPlan": "Agent Plan (Beijing): use its dedicated API key. Pay-as-you-go and Coding Plan use different configurations.",
+    "temperature": "Temperature support",
+    "outputFieldHint": "Reasoning models such as GPT-6 on Chat Completions typically require max_completion_tokens.",
+    "reasoningSummary": "Reasoning summary (Responses)",
+    "summaryAuto": "Auto",
+    "summaryConcise": "Concise",
+    "summaryDetailed": "Detailed",
+    "includeThoughts": "Include thoughts (Gemini)",
+    "thinkingDisplay": "Thinking display (Messages)",
+    "displaySummarized": "Summarized",
+    "displayOmitted": "Omitted"
   },
   "imageGeneration": {
     "keyHintEnding": "Current key ending: {hint}",
@@ -2182,7 +2192,8 @@
       "openai-images": "OpenAI Images (including compatible gateways)",
       "gemini": "Gemini generateContent",
       "seedream": "Volcengine Seedream",
-      "dashscope": "DashScope (synchronous)"
+      "dashscope": "DashScope (synchronous)",
+      "dashscope-async": "DashScope (async)"
     },
     "qualities": {
       "auto": "Auto",

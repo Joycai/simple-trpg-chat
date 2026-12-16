@@ -1,12 +1,13 @@
 import { z } from 'zod';
 
-export const IMAGE_PROTOCOLS = ['openai-images', 'gemini', 'seedream', 'dashscope'] as const;
+export const IMAGE_PROTOCOLS = ['openai-images', 'gemini', 'seedream', 'dashscope', 'dashscope-async'] as const;
 export type ImageProtocol = typeof IMAGE_PROTOCOLS[number];
 interface ImageModel { id: string; label: string; model: string; protocols: readonly ImageProtocol[]; sizes: readonly string[]; endpoint: string }
 const openai = { protocols: ['openai-images'] as const, sizes: ['1024x1024', '1536x1024', '1024x1536'], endpoint: 'https://api.openai.com/v1' };
 const gemini = { protocols: ['gemini', 'openai-images'] as const, sizes: ['1K', '2K', '4K'], endpoint: 'https://generativelanguage.googleapis.com/v1beta' };
 const seedream = { protocols: ['seedream'] as const, sizes: ['1K', '1.5K', '2K'], endpoint: 'https://ark.cn-beijing.volces.com/api/v3' };
-const dashscope = { protocols: ['dashscope', 'openai-images'] as const, sizes: ['1024x1024', '2048x2048'], endpoint: 'https://dashscope.aliyuncs.com/api/v1' };
+const dashscopeSync = { protocols: ['dashscope', 'dashscope-async', 'openai-images'] as const, sizes: ['1024x1024', '1664x928', '928x1664', '1472x1140', '1140x1472', '2048x2048'], endpoint: 'https://dashscope.aliyuncs.com/api/v1' };
+const dashscopeAsync = { protocols: ['dashscope-async', 'dashscope', 'openai-images'] as const, sizes: ['2K', '1K', '1024x1024', '2048x2048'], endpoint: 'https://dashscope.aliyuncs.com/api/v1' };
 /** Protocol alternatives are explicit gateway contracts, never automatic fallbacks. */
 export const IMAGE_MODELS: readonly ImageModel[] = [
   { id: 'gpt-image-2', label: 'GPT-Image 2', model: 'gpt-image-2', ...openai },
@@ -17,9 +18,10 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
   { id: 'nano-banana-pro', label: 'Gemini Image · Nano Banana Pro', model: 'gemini-3-pro-image', ...gemini },
   { id: 'doubao-seedream-5.0-pro', label: 'doubao-seedream-5.0-pro', model: 'doubao-seedream-5-0-pro-260628', ...seedream },
   { id: 'doubao-seedream-5.0-flash', label: 'doubao-seedream-5.0-flash', model: 'doubao-seedream-5-0-flash-260915', ...seedream },
-  { id: 'wan2.7-image-pro', label: 'wan2.7-image-pro', model: 'wan2.7-image-pro', ...dashscope, sizes: ['1024x1024', '2048x2048', '4096x4096'] },
-  { id: 'qwen-image-3.0', label: 'qwen-image-3.0', model: 'qwen-image-3.0', ...dashscope },
-  { id: 'qwen-image-2.1-pro', label: 'qwen-image-2.1-pro', model: 'qwen-image-2.1-pro', ...dashscope },
+  { id: 'wan2.7-image-pro', label: 'wan2.7-image-pro', model: 'wan2.7-image-pro', ...dashscopeAsync, sizes: ['2K', '1K', '4K', '1024x1024', '2048x2048', '4096x4096'] },
+  { id: 'wan2.7-image', label: 'wan2.7-image', model: 'wan2.7-image', ...dashscopeAsync },
+  { id: 'qwen-image-3.0', label: 'qwen-image-3.0', model: 'qwen-image-3.0', ...dashscopeSync },
+  { id: 'qwen-image-2.1-pro', label: 'qwen-image-2.1-pro', model: 'qwen-image-2.1-pro', ...dashscopeSync },
 ];
 export function imageModel(id: string) { return IMAGE_MODELS.find(m => m.id === id); }
 export function imageSizes(id: string, protocol: ImageProtocol) {

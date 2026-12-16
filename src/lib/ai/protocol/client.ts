@@ -2,7 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import type { Completion, CompletionEvent, CompletionRequest, Usage } from './types';
 import type { Connection } from './config';
-import { reasoningBody } from './config';
+import { isReasoningActive, reasoningBody } from './config';
 import { ProtocolError } from './errors';
 import { object, validateCalls } from './wire';
 import { mergeUsage, normalizeUsage } from './usage';
@@ -54,10 +54,12 @@ export type ObserveAttempt = (attempt: Attempt) => Promise<void>;
 export async function* streamCompletion(connection: Connection, input: CompletionRequest, observe?: ObserveAttempt): AsyncGenerator<CompletionEvent> {
   const attemptId = crypto.randomUUID(), adapter = adapters[connection.protocol];
   const r = { ...input, temperature: input.temperature ?? (connection.config.capabilities?.temperature === false ? undefined : input.defaultTemperature), maxOutputTokens: input.maxOutputTokens ?? connection.config.maxOutputTokens };
-  const activeReasoning = r.reasoning ?? connection.config.reasoning;
-  if (connection.protocol === 'messages' && activeReasoning && activeReasoning.enabled !== false && activeReasoning.effort !== 'off') {
+  const reasoningActive = isReasoningActive(connection.config, r);
+  if (connection.protocol === 'messages' && reasoningActive) {
     if (input.temperature !== undefined) throw new ProtocolError('request', 'Temperature conflicts with Messages thinking');
     r.temperature = undefined;
+  } else if ((connection.protocol === 'chat' || connection.protocol === 'responses') && reasoningActive && connection.config.capabilities?.temperature !== true) {
+    if (input.temperature === undefined) r.temperature = undefined;
   }
   validateRequest(r, connection);
   const body = adapter.build(r, connection.source), thinking = reasoningBody(connection.config, r);

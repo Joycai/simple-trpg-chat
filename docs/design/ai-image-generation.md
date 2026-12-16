@@ -7,8 +7,8 @@
 3. 房间 → Bot 设置：Bot 仍需配置对话模型；启用 `imageGen` 并选择图片服务。可用服务限定为房主私有或管理员共享，保存和运行时都检查。
 4. 在房间中 @Bot 描述要生成的图。工具立即返回后台任务编号，Bot 可以继续处理下一条消息，图片完成后独立发送到原频道。每轮最多提交一次任务，默认单张；私聊触发时只发送到原私聊。图片使用现有房间图片缓存及访问校验。
 
-支持 GPT-Image 2、2.5 Sunburst/Flare，Gemini Nano Banana 2/2.1/Pro，Seedream 5.0 Pro/Flash，wan2.7-image-pro、qwen-image-3.0、qwen-image-2.1-pro。
-模型 ID 可覆盖，供不同地区、接入点和网关使用。类型决定参数能力，不从自定义模型名猜测协议。OpenAI Images 兼容选项只是明确选择的网关协议，不表示官方 Gemini/百炼提供 Images 端点。未实现聊天式出图、Responses 出图、图生图/参考图和异步万相任务；万相采用原生同步接口。
+支持 GPT-Image 2、2.5 Sunburst/Flare，Gemini Nano Banana 2/2.1/Pro，Seedream 5.0 Pro/Flash，wan2.7-image / wan2.7-image-pro、qwen-image-3.0、qwen-image-2.1-pro。
+模型 ID 可覆盖，供不同地区、接入点和网关使用。类型决定参数能力，不从自定义模型名猜测协议。OpenAI Images 兼容选项只是明确选择的网关协议，不表示官方 Gemini/百炼提供 Images 端点。未实现聊天式出图、Responses 出图、图生图/参考图；千问图片默认使用百炼同步接口（`multimodal-generation`），万相 2.7 默认使用百炼异步任务接口（`image-generation` + `X-DashScope-Async: enable` 并轮询 `GET /tasks/{task_id}`）。
 
 ## 升级
 

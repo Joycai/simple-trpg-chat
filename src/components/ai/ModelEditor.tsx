@@ -6,7 +6,7 @@ import { Notice } from '@/components/shared/Notice';
 import { saveAiModel, fetchVendorModels, type getAiCatalog } from '@/app/actions/ai-catalog';
 import { useAsyncAction } from '@/lib/ui/useAsyncAction';
 import { parseProtocolConfig, type ProtocolConfig } from '@/lib/ai/protocol/config';
-import { EFFORTS, PROTOCOL_LABELS, settingsForProtocol, selectReasoningEffort, setThinkingEnabled, setEffortMapping, sanitizeModelSettings } from '@/lib/ai/vendor-config';
+import { EFFORTS, PROTOCOL_LABELS, settingsForProtocol, selectReasoningEffort, setThinkingEnabled, setEffortMapping, setTemperatureCapability, setReasoningOption, sanitizeModelSettings } from '@/lib/ai/vendor-config';
 import type { Effort, Protocol } from '@/lib/ai/protocol/types';
 import { Field, Choice, Toggle, Action } from './ConfigControls';
 type Catalog = Awaited<ReturnType<typeof getAiCatalog>>;
@@ -57,8 +57,9 @@ export function ModelEditor({ vendor, model, admin, onClose, onSaved }: { vendor
           <Choice label={t('multimodal')} value={config.multimodalInput === undefined ? 'auto' : String(config.multimodalInput)} options={['auto', 'true', 'false'].map(id => ({ id, label: t(id === 'auto' ? 'unspecified' : id === 'true' ? 'supported' : 'unsupported') }))} onChange={v => patch({ multimodalInput: v === 'auto' ? undefined : v === 'true' })} />
           <Field label={t('contextWindow')} inputMode="numeric" value={config.contextWindow ?? ''} placeholder={t('optional')} onChange={e => patch({ contextWindow: parseOptionalInt(e.target.value, config.contextWindow) })} />
           <Field label={t('maxOutput')} inputMode="numeric" value={config.maxOutputTokens ?? ''} placeholder={t('optional')} onChange={e => patch({ maxOutputTokens: parseOptionalInt(e.target.value, config.maxOutputTokens) })} />
+          <Choice label={t('temperature')} value={config.capabilities?.temperature === undefined ? 'auto' : String(config.capabilities.temperature)} options={['auto', 'true', 'false'].map(id => ({ id, label: t(id === 'auto' ? 'unspecified' : id === 'true' ? 'supported' : 'unsupported') }))} onChange={v => patch(setTemperatureCapability(config, v === 'auto' ? undefined : v === 'true'))} />
         </div><p className="text-xs leading-5 text-text-dim">{t('capabilityHint')}</p>
-        {protocol === 'chat' && <Choice label={t('outputField')} value={config.outputTokenField ?? 'max_tokens'} options={['max_tokens', 'max_completion_tokens'].map(id => ({ id, label: id }))} onChange={v => patch({ outputTokenField: v as ProtocolConfig['outputTokenField'] })} />}
+        {protocol === 'chat' && <><Choice label={t('outputField')} value={config.outputTokenField ?? 'max_tokens'} options={['max_tokens', 'max_completion_tokens'].map(id => ({ id, label: id }))} onChange={v => patch({ outputTokenField: v as ProtocolConfig['outputTokenField'] })} /><p className="text-xs leading-5 text-text-dim">{t('outputFieldHint')}</p></>}
       </div>
       <div className="space-y-3 rounded-theme border border-border bg-surface-alt/40 p-4">
         <h4 className="font-bold text-text">{t('reasoning')}</h4>
@@ -82,6 +83,9 @@ export function ModelEditor({ vendor, model, admin, onClose, onSaved }: { vendor
           }
         }} /> : (!geminiNeedsDialect && effort) ? <Field label={t('wireEffort')} value={config.capabilities?.effortMap?.[effort] ?? ''} onChange={e => patch(setEffortMapping(config, effort, e.target.value))} /> : null}
         {dialect && dialect !== 'level' && protocol !== 'responses' && <Choice label={t('thinking')} value={config.reasoning?.enabled === undefined ? 'auto' : String(config.reasoning.enabled)} options={['auto', 'true', 'false'].map(id => ({ id, label: t(id === 'auto' ? 'unspecified' : id === 'true' ? 'enabled' : 'disabled') }))} onChange={v => patch(setThinkingEnabled(config, v === 'auto' ? undefined : v === 'true'))} />}
+        {protocol === 'responses' && <Choice label={t('reasoningSummary')} value={config.reasoning?.summary ?? 'unset'} options={[{ id: 'unset', label: t('unspecified') }, { id: 'auto', label: t('summaryAuto') }, { id: 'concise', label: t('summaryConcise') }, { id: 'detailed', label: t('summaryDetailed') }]} onChange={v => patch(setReasoningOption(config, { summary: v === 'unset' ? undefined : v as NonNullable<ProtocolConfig['reasoning']>['summary'] }))} />}
+        {protocol === 'gemini' && <Choice label={t('includeThoughts')} value={config.reasoning?.includeThoughts === undefined ? 'unset' : String(config.reasoning.includeThoughts)} options={[{ id: 'unset', label: t('unspecified') }, { id: 'true', label: t('enabled') }, { id: 'false', label: t('disabled') }]} onChange={v => patch(setReasoningOption(config, { includeThoughts: v === 'unset' ? undefined : v === 'true' }))} />}
+        {protocol === 'messages' && !!dialect && <Choice label={t('thinkingDisplay')} value={config.reasoning?.display ?? 'unset'} options={[{ id: 'unset', label: t('unspecified') }, { id: 'summarized', label: t('displaySummarized') }, { id: 'omitted', label: t('displayOmitted') }]} onChange={v => patch(setReasoningOption(config, { display: v === 'unset' ? undefined : v as NonNullable<ProtocolConfig['reasoning']>['display'] }))} />}
 
       </div>
       {admin && <div className="space-y-3 rounded-theme border border-border p-4"><Toggle label={t('shared')} checked={shared} onChange={setShared} /><p className="text-xs text-text-dim">{t('ratesHint')}</p><div className="grid gap-3 sm:grid-cols-3">{['rateInput', 'rateCached', 'rateOutput'].map((key, i) => <Field key={key} label={t(key)} inputMode="decimal" value={rates[i]} onChange={e => setRates(rs => rs.map((r, j) => i === j ? e.target.value : r))} />)}</div></div>}

@@ -89,4 +89,11 @@ describe('catalog mutations', () => {
     completeForProvider.mockResolvedValueOnce({ status: 'completed', message: { content: '   ' } });
     expect(await testAiModel(7)).toEqual({ success: false, error: 'emptyResponse' });
   });
+  it('omits maxOutputTokens from testAiModel probe when model config leaves it unset', async () => {
+    models = [{ ...input, id: 7, ownerId: 2, apiKeyEncrypted: 'encrypted:secret', apiEndpoint: route.endpoint, protocolConfig: { version: 1, protocol: 'responses', model: 'm' } }];
+    completeForProvider.mockResolvedValueOnce({ status: 'completed', message: { content: 'pong' } });
+    expect(await testAiModel(7)).toEqual({ success: true });
+    expect(completeForProvider.mock.calls[0][3]).not.toHaveProperty('maxOutputTokens');
+    expect(completeForProvider.mock.calls[0][3].timeoutMs).toBe(10000);
+  });
 });

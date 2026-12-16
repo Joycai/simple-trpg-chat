@@ -1,6 +1,6 @@
 import { AI_VENDORS, getVendor, vendorLabel, vendorOptions } from '../provider-presets';
 import { describe, expect, it } from 'vitest';
-import { selectReasoningEffort, setThinkingEnabled, setEffortMapping, sanitizeModelSettings, modelConnection, modelSchema, presetRoutes, settingsForProtocol, validateVendorRoute, vendorSchema } from '../vendor-config';
+import { selectReasoningEffort, setThinkingEnabled, setEffortMapping, setTemperatureCapability, setReasoningOption, sanitizeModelSettings, modelConnection, modelSchema, presetRoutes, settingsForProtocol, validateVendorRoute, vendorSchema } from '../vendor-config';
 import { buildModelsRequest } from '../model-fetch';
 import { parseProtocolConfig, resolveConnection, reasoningBody } from '../protocol/config';
 const model = { name: 'Display', model: 'm', protocol: 'chat' as const, settings: {}, isShared: false, tokenRateInput: 0, tokenRateCached: 0, tokenRateOutput: 0 };
@@ -132,5 +132,22 @@ describe('reasoning editor transitions', () => {
     expect(() => modelConnection(presetRoutes('anthropic'), { ...model, protocol: 'messages', settings: { messages } })).toThrow('budgetExceedsMaxOutput');
     const chat = parseProtocolConfig({ version: 1, protocol: 'chat', contextWindow: 100, maxOutputTokens: 200 });
     expect(() => modelConnection(presetRoutes('openai'), { ...model, protocol: 'chat', settings: { chat } })).toThrow('maxOutputExceedsContext');
+  });
+  it('maps off effort to none on Responses/Chat and 0 on budget, and preserves non-effort options', () => {
+    const resp = selectReasoningEffort(parseProtocolConfig({ version: 1, protocol: 'responses', reasoning: { summary: 'concise' } }), 'off');
+    expect(resp.capabilities?.effortMap?.off).toBe('none');
+    const cleared = selectReasoningEffort(resp, undefined);
+    expect(cleared.reasoning).toEqual({ summary: 'concise' });
+
+    const budgetOff = selectReasoningEffort(parseProtocolConfig({ version: 1, protocol: 'gemini', capabilities: { thinkingDialect: 'budget' } }), 'off');
+    expect(budgetOff.capabilities?.effortMap?.off).toBe(0);
+
+    const tempOn = setTemperatureCapability(parseProtocolConfig({ version: 1, protocol: 'chat' }), true);
+    expect(tempOn.capabilities?.temperature).toBe(true);
+    expect(setTemperatureCapability(tempOn, undefined).capabilities).toBeUndefined();
+
+    const opt = setReasoningOption(parseProtocolConfig({ version: 1, protocol: 'gemini' }), { includeThoughts: true });
+    expect(opt.reasoning).toEqual({ includeThoughts: true });
+    expect(setReasoningOption(opt, { includeThoughts: undefined }).reasoning).toBeUndefined();
   });
 });

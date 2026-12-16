@@ -269,6 +269,28 @@ it('omits business temperature defaults when Messages thinking is enabled', asyn
   await expect(complete(c, { ...request, temperature: 0.3 })).rejects.toThrow('conflicts');
 });
 
+it('omits business temperature defaults when Chat/Responses reasoning is active unless temperature is declared supported', async () => {
+  queue(response('responses'), response('responses'), response('responses'), response('chat'));
+  const respActive = resolveConnection(endpoint, 'key', 'model', { version: 1, protocol: 'responses', reasoning: { effort: 'high' }, capabilities: { effortMap: { high: 'high' } } });
+  await complete(respActive, { ...request, defaultTemperature: 0.3 });
+  expect(body(0)).not.toHaveProperty('temperature');
+
+  const respExplicitTemp = resolveConnection(endpoint, 'key', 'model', { version: 1, protocol: 'responses', reasoning: { effort: 'high' }, capabilities: { effortMap: { high: 'high' }, temperature: true } });
+  await complete(respExplicitTemp, { ...request, defaultTemperature: 0.3 });
+  expect(body(1).temperature).toBe(0.3);
+
+  const respOff = resolveConnection(endpoint, 'key', 'model', { version: 1, protocol: 'responses', reasoning: { effort: 'off' }, capabilities: { effortMap: { off: 'none' } } });
+  await complete(respOff, { ...request, defaultTemperature: 0.3 });
+  expect(body(2).temperature).toBe(0.3);
+
+  const chatActive = resolveConnection(endpoint, 'key', 'model', { version: 1, protocol: 'chat', maxOutputTokens: 2048, outputTokenField: 'max_completion_tokens', reasoning: { effort: 'medium' }, capabilities: { effortMap: { medium: 'medium' } } });
+  await complete(chatActive, { ...request, defaultTemperature: 0.3 });
+  expect(body(3)).not.toHaveProperty('temperature');
+  expect(body(3)).not.toHaveProperty('max_tokens');
+  expect(body(3).max_completion_tokens).toBe(2048);
+  expect(body(3).reasoning_effort).toBe('medium');
+});
+
 it('supports protocol-specific reasoning output controls without guessing model effort', async () => {
   queue(response('responses'), response('gemini'));
   await complete(connection('responses'), { ...request, reasoning: { summary: 'auto' } });

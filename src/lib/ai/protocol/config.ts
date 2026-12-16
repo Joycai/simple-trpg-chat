@@ -60,6 +60,15 @@ export function resolveConnection(endpoint: string, apiKey: string, model: strin
   if (config.protocol === 'messages') headers['anthropic-version'] = '2023-06-01';
   return { protocol: config.protocol, model, url: url.toString(), headers, config, source: JSON.stringify([providerId ?? null, endpoint.replace(/\/+$/, ''), config.protocol, model]) };
 }
+export function isReasoningActive(config: ProtocolConfig, request: CompletionRequest): boolean {
+  const r = request.reasoning ?? config.reasoning;
+  if (!r || r.enabled === false || r.effort === 'off') return false;
+  if (r.effort !== undefined) {
+    const mapped = config.capabilities?.effortMap?.[r.effort];
+    if (mapped === 'none' || mapped === 'off' || mapped === 0) return false;
+  }
+  return Boolean(r.effort !== undefined || r.enabled === true || (r.budgetTokens !== undefined && r.budgetTokens > 0));
+}
 /** Explicit configuration is the capability evidence. Unknown/unset parameters are never injected. */
 export function reasoningBody(config: ProtocolConfig, request: CompletionRequest): Wire {
   const r = request.reasoning ?? config.reasoning;
