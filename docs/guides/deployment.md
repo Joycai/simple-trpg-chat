@@ -1,6 +1,6 @@
 # Simple TRPG Chat — 部署指南
 
-**Version**: 0.27.2 | **Last Updated**: 2026-12-16
+**Version**: 0.27.3 | **Last Updated**: 2026-12-16
 
 ---
 
