@@ -2124,7 +2124,17 @@
     "useCatalog": "请刷新页面，使用 Vendor / Model 配置入口。",
     "presetChina": "默认使用中国北京地域的普通 API 端点。其他地域或业务空间可编辑端点地址。",
     "presetQwenPlan": "Token Plan 个人版（北京）：请使用套餐专属 API 密钥，不要混用普通 API 或 Coding Plan 密钥。",
-    "presetArkPlan": "Agent Plan（北京）：请使用 Agent Plan 专属 API 密钥；普通 API 与 Coding Plan 使用不同配置。"
+    "presetArkPlan": "Agent Plan（北京）：请使用 Agent Plan 专属 API 密钥；普通 API 与 Coding Plan 使用不同配置。",
+    "temperature": "温度参数（temperature）",
+    "outputFieldHint": "GPT-6 等推理模型走 Chat Completions 时通常需要选择 max_completion_tokens。",
+    "reasoningSummary": "推理摘要（Responses）",
+    "summaryAuto": "自动（auto）",
+    "summaryConcise": "精简（concise）",
+    "summaryDetailed": "详细（detailed）",
+    "includeThoughts": "返回思考内容（Gemini）",
+    "thinkingDisplay": "思考内容展示（Messages）",
+    "displaySummarized": "摘要（summarized）",
+    "displayOmitted": "省略（omitted）"
   },
   "imageGeneration": {
     "keyHintEnding": "当前密钥尾号：{hint}",
@@ -2182,7 +2192,8 @@
       "openai-images": "OpenAI Images（含兼容中转）",
       "gemini": "Gemini generateContent",
       "seedream": "火山方舟 Seedream",
-      "dashscope": "百炼 DashScope（同步）"
+      "dashscope": "百炼 DashScope（同步）",
+      "dashscope-async": "百炼 DashScope（异步）"
     },
     "qualities": {
       "auto": "自动",

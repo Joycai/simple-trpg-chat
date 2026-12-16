@@ -1,4 +1,4 @@
-export type Protocol = 'chat' | 'messages' | 'responses' | 'gemini';
+export type Protocol = 'chat' | 'messages' | 'responses' | 'gemini' | 'interactions';
 export type Wire = Record<string, unknown>;
 export type Effort = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export interface ToolCall { id: string; type: 'function'; function: { name: string; arguments: string } }

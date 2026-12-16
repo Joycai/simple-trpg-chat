@@ -14,12 +14,13 @@ function response(protocol: Protocol, tools = false): Wire {
   if (protocol === 'chat') return { choices: [{ finish_reason: tools ? 'tool_calls' : 'stop', message: { content: tools ? null : 'hello', reasoning_content: 'private thought', ...(tools ? { tool_calls: [{ id: 'c1', type: 'function', function: { name: 'roll', arguments: '{}' } }] } : {}) } }], usage: { prompt_tokens: 20, completion_tokens: 5, prompt_tokens_details: { cached_tokens: 4 } } };
   if (protocol === 'messages') return { stop_reason: tools ? 'tool_use' : 'end_turn', content: [{ type: 'thinking', thinking: 'private thought', signature: 'opaque-signature' }, ...(tools ? [{ type: 'tool_use', id: 'c1', name: 'roll', input: {} }] : [{ type: 'text', text: 'hello' }])], usage: { input_tokens: 12, cache_read_input_tokens: 4, cache_creation_input_tokens: 4, output_tokens: 5 } };
   if (protocol === 'responses') return { status: 'completed', output: [{ type: 'reasoning', id: 'r1', encrypted_content: 'opaque-encrypted', summary: [{ type: 'summary_text', text: 'private thought' }] }, ...(tools ? [{ type: 'function_call', id: 'fc1', call_id: 'c1', name: 'roll', arguments: '{}' }] : [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'hello' }] }])], usage: { input_tokens: 20, output_tokens: 5, input_tokens_details: { cached_tokens: 4 } } };
+  if (protocol === 'interactions') return { status: tools ? 'requires_action' : 'completed', steps: [{ type: 'thought', text: 'private thought', signature: 'opaque-signature' }, ...(tools ? [{ type: 'function_call', id: 'c1', name: 'roll', arguments: {}, signature: 'tool-signature' }] : [{ type: 'model_output', content: [{ type: 'text', text: 'hello' }] }])], usage: { total_input_tokens: 20, total_cached_tokens: 4, total_output_tokens: 3, total_thought_tokens: 2 } };
   return { candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: 'private thought', thought: true, thoughtSignature: 'opaque-signature' }, ...(tools ? [{ functionCall: { name: 'roll', args: {} }, thoughtSignature: 'tool-signature' }] : [{ text: 'hello' }])] } }], usageMetadata: { promptTokenCount: 20, cachedContentTokenCount: 4, candidatesTokenCount: 3, thoughtsTokenCount: 2 } };
 }
 function queue(...bodies: Wire[]) { vi.stubGlobal('fetch', fetchMock); for (const b of bodies) fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(b))); }
 function body(index = 0) { return JSON.parse(fetchMock.mock.calls[index][1].body); }
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); fetchMock.mockReset(); vi.useRealTimers(); });
-describe.each<Protocol>(['chat', 'messages', 'responses', 'gemini'])('%s adapter', protocol => {
+describe.each<Protocol>(['chat', 'messages', 'responses', 'gemini', 'interactions'])('%s adapter', protocol => {
   it('normalizes text, reasoning and usage without mutating input', async () => {
     const before = structuredClone(request); queue(response(protocol));
     const result = await complete(connection(protocol), request);
@@ -38,6 +39,7 @@ describe.each<Protocol>(['chat', 'messages', 'responses', 'gemini'])('%s adapter
     expect(wire).not.toContain('continuation'); expect(wire).not.toContain('source');
     expect(wire).toContain(protocol === 'responses' ? 'opaque-encrypted' : protocol === 'chat' ? 'private thought' : 'opaque-signature');
     if (protocol === 'gemini') expect(wire).toContain('"functionResponse":{"name":"roll"');
+    if (protocol === 'interactions') { expect(body(1).store).toBe(false); expect(wire).toContain('"type":"function_result"'); expect(wire).toContain('"call_id":"c1"'); }
     if (protocol === 'responses') { expect(body(1).store).toBe(false); expect(body(1).tools[0].strict).toBe(false); expect(wire).toContain('"call_id":"c1"'); }
     if (protocol === 'messages') expect(fetchMock.mock.calls[0][1].headers['anthropic-version']).toBe('2023-06-01');
   });
@@ -64,6 +66,7 @@ describe('usage', () => {
   it('adds non-overlapping Anthropic buckets and Gemini thoughts/tool input', () => {
     expect(normalizeUsage('messages', { input_tokens: 10, cache_read_input_tokens: 20, cache_creation_input_tokens: 30, output_tokens: 4 })).toMatchObject({ inputTotal: 60, inputUncached: 10, cacheRead: 20, cacheWrite: 30 });
     expect(normalizeUsage('gemini', { promptTokenCount: 10, toolUsePromptTokenCount: 3, candidatesTokenCount: 4, thoughtsTokenCount: 5 })).toMatchObject({ inputTotal: 13, outputTotal: 9 });
+    expect(normalizeUsage('interactions', { total_input_tokens: 10, total_tool_use_tokens: 3, total_cached_tokens: 2, total_output_tokens: 4, total_thought_tokens: 5 })).toMatchObject({ inputTotal: 13, cacheRead: 2, inputUncached: 11, outputTotal: 9, reasoningOutput: 5 });
   });
   it('does not accept negative or nonfinite usage', () => { expect(normalizeUsage('chat', { prompt_tokens: -1, completion_tokens: Infinity })).toMatchObject({ inputTotal: null, outputTotal: null, status: 'partial' }); });
 });
@@ -76,7 +79,7 @@ describe('validation and configuration', () => {
     expect(() => resolveConnection(endpoint + '/messages', 'key', 'm', { version: 1, protocol: 'chat', endpointMode: 'full' })).toThrow();
     expect(() => resolveConnection(endpoint, 'key', 'other', { version: 1, protocol: 'messages', model: 'm' })).toThrow();
   });
-  it.each(['chat','responses','messages','gemini'] as Protocol[])('rejects malformed tool history for %s', async p => {
+  it.each(['chat','responses','messages','gemini','interactions'] as Protocol[])('rejects malformed tool history for %s', async p => {
     await expect(complete(connection(p), { ...request, messages: [{ role: 'tool', tool_call_id: 'missing', content: '{}' }] })).rejects.toThrow('Unmatched');
   });
   it('maps explicit efforts and never injects an undeclared one', async () => {
@@ -143,7 +146,7 @@ describe('streaming', () => {
     const result = await complete(connection('gemini', true), { ...request, stream: true });
     expect(result.status).toBe('tool_calls'); expect(JSON.stringify(result.message.continuation)).toContain('tool-signature');
   });
-  it.each(['chat','messages','responses','gemini'] as Protocol[])('rejects missing terminal events for %s', async p => {
+  it.each(['chat','messages','responses','gemini','interactions'] as Protocol[])('rejects missing terminal events for %s', async p => {
     vi.stubGlobal('fetch', fetchMock); fetchMock.mockResolvedValueOnce(sse([{}]));
     await expect(complete(connection(p, true), { ...request, stream: true })).rejects.toThrow();
   });
@@ -198,12 +201,13 @@ describe('protocol edge cases', () => {
     vi.stubGlobal('fetch', fetchMock); fetchMock.mockResolvedValueOnce(sse([{ choices: [{ delta: { refusal: 'blocked' }, finish_reason: 'stop' }] }]));
     expect((await complete(connection('chat', true), { ...request, stream: true })).status).toBe('blocked');
   });
-  it.each<Protocol>(['chat', 'messages', 'responses', 'gemini'])('does not execute tool-shaped incomplete output from %s', async p => {
+  it.each<Protocol>(['chat', 'messages', 'responses', 'gemini', 'interactions'])('does not execute tool-shaped incomplete output from %s', async p => {
     const data = response(p, true);
     if (p === 'chat') (data.choices as Wire[])[0].finish_reason = 'length';
     if (p === 'messages') data.stop_reason = 'max_tokens';
     if (p === 'responses') { data.status = 'incomplete'; data.incomplete_details = { reason: 'max_output_tokens' }; }
     if (p === 'gemini') (data.candidates as Wire[])[0].finishReason = 'MAX_TOKENS';
+    if (p === 'interactions') { data.status = 'incomplete'; data.incomplete_reason = 'max_output_tokens'; }
     queue(data); expect((await complete(connection(p), request)).status).toBe('truncated');
   });
   it('normalizes Gemini prompt blocking without candidates', async () => {
@@ -269,6 +273,28 @@ it('omits business temperature defaults when Messages thinking is enabled', asyn
   await expect(complete(c, { ...request, temperature: 0.3 })).rejects.toThrow('conflicts');
 });
 
+it('omits business temperature defaults when Chat/Responses reasoning is active unless temperature is declared supported', async () => {
+  queue(response('responses'), response('responses'), response('responses'), response('chat'));
+  const respActive = resolveConnection(endpoint, 'key', 'model', { version: 1, protocol: 'responses', reasoning: { effort: 'high' }, capabilities: { effortMap: { high: 'high' } } });
+  await complete(respActive, { ...request, defaultTemperature: 0.3 });
+  expect(body(0)).not.toHaveProperty('temperature');
+
+  const respExplicitTemp = resolveConnection(endpoint, 'key', 'model', { version: 1, protocol: 'responses', reasoning: { effort: 'high' }, capabilities: { effortMap: { high: 'high' }, temperature: true } });
+  await complete(respExplicitTemp, { ...request, defaultTemperature: 0.3 });
+  expect(body(1).temperature).toBe(0.3);
+
+  const respOff = resolveConnection(endpoint, 'key', 'model', { version: 1, protocol: 'responses', reasoning: { effort: 'off' }, capabilities: { effortMap: { off: 'none' } } });
+  await complete(respOff, { ...request, defaultTemperature: 0.3 });
+  expect(body(2).temperature).toBe(0.3);
+
+  const chatActive = resolveConnection(endpoint, 'key', 'model', { version: 1, protocol: 'chat', maxOutputTokens: 2048, outputTokenField: 'max_completion_tokens', reasoning: { effort: 'medium' }, capabilities: { effortMap: { medium: 'medium' } } });
+  await complete(chatActive, { ...request, defaultTemperature: 0.3 });
+  expect(body(3)).not.toHaveProperty('temperature');
+  expect(body(3)).not.toHaveProperty('max_tokens');
+  expect(body(3).max_completion_tokens).toBe(2048);
+  expect(body(3).reasoning_effort).toBe('medium');
+});
+
 it('supports protocol-specific reasoning output controls without guessing model effort', async () => {
   queue(response('responses'), response('gemini'));
   await complete(connection('responses'), { ...request, reasoning: { summary: 'auto' } });
@@ -331,7 +357,7 @@ it('retains nested usage counters across cumulative streaming snapshots', async 
   expect(result.usage).toMatchObject({ inputTotal: 20, cacheRead: 5, outputTotal: 3 });
 });
 
-it.each<Protocol>(['chat', 'messages', 'responses', 'gemini'])('rejects model and role mismatches for %s before network access', async protocol => {
+it.each<Protocol>(['chat', 'messages', 'responses', 'gemini', 'interactions'])('rejects model and role mismatches for %s before network access', async protocol => {
   await expect(complete(connection(protocol), { ...request, model: 'another' })).rejects.toThrow('model does not match');
   await expect(complete(connection(protocol), { ...request, messages: [{ role: 'user', content: 'hello', tool_calls: [] }] })).rejects.toThrow('fields do not match');
   expect(fetchMock).not.toHaveBeenCalled();
@@ -351,13 +377,23 @@ it.each(['chat', 'messages'] as const)('does not report a missing tool payload a
   expect((await complete(connection(protocol), request)).status).toBe('incomplete');
 });
 
-it.each<Protocol>(['chat', 'messages', 'responses', 'gemini'])('round-trips a streamed tool turn and its reasoning through %s', async protocol => {
+it.each<Protocol>(['chat', 'messages', 'responses', 'gemini', 'interactions'])('round-trips a streamed tool turn and its reasoning through %s', async protocol => {
   vi.stubGlobal('fetch', fetchMock);
   const data = response(protocol, true);
   const events: Wire[] = protocol === 'chat'
     ? [{ choices: [{ delta: { ...((data.choices as Wire[])[0].message as Wire), tool_calls: [{ index: 0, id: 'c1', function: { name: 'roll', arguments: '{}' } }] }, finish_reason: 'tool_calls' }], usage: data.usage }]
     : protocol === 'responses' ? [{ type: 'response.completed', response: data }]
     : protocol === 'gemini' ? [data]
+    : protocol === 'interactions' ? [
+      { event_type: 'step.start', index: 0, step: { type: 'thought' } },
+      { event_type: 'step.delta', index: 0, delta: { type: 'thought_signature', signature: 'opaque-signature' } },
+      { event_type: 'step.delta', index: 0, delta: { type: 'thought', text: 'private thought' } },
+      { event_type: 'step.stop', index: 0 },
+      { event_type: 'step.start', index: 1, step: { type: 'function_call', id: 'c1', name: 'roll' } },
+      { event_type: 'step.delta', index: 1, delta: { type: 'function_call', partial_json: '{}' } },
+      { event_type: 'step.stop', index: 1 },
+      { event_type: 'interaction.completed', interaction: { status: 'requires_action', usage: data.usage } },
+    ]
     : [
       { type: 'message_start', message: { usage: data.usage } },
       ...(data.content as Wire[]).flatMap((block, index) => [
@@ -371,18 +407,51 @@ it.each<Protocol>(['chat', 'messages', 'responses', 'gemini'])('round-trips a st
   await complete(connection(protocol), { ...request, messages: [...request.messages, first.message, { role: 'tool', tool_call_id: first.message.tool_calls![0].id, content: '{"result":4}' }] });
   const wire = JSON.stringify(body(1));
   expect(wire).toContain(protocol === 'chat' ? 'private thought' : protocol === 'responses' ? 'opaque-encrypted' : 'opaque-signature');
-  expect(wire).toContain(protocol === 'responses' ? 'function_call_output' : protocol === 'gemini' ? 'functionResponse' : protocol === 'messages' ? 'tool_result' : 'tool_call_id');
+  expect(wire).toContain(protocol === 'responses' ? 'function_call_output' : protocol === 'gemini' ? 'functionResponse' : protocol === 'messages' ? 'tool_result' : protocol === 'interactions' ? 'function_result' : 'tool_call_id');
 });
 
-it.each<Protocol>(['chat', 'messages', 'responses', 'gemini'])('retains usage when an error arrives in the same %s SSE event', async protocol => {
+it.each<Protocol>(['chat', 'messages', 'responses', 'gemini', 'interactions'])('retains usage when an error arrives in the same %s SSE event', async protocol => {
   vi.stubGlobal('fetch', fetchMock);
   const data = response(protocol);
-  const event = { type: 'error', error: { message: 'upstream failure' }, ...(protocol === 'gemini' ? { usageMetadata: data.usageMetadata } : protocol === 'responses' ? { response: { usage: data.usage } } : { usage: data.usage }) };
+  const event = { type: 'error', error: { message: 'upstream failure' }, ...(protocol === 'gemini' ? { usageMetadata: data.usageMetadata } : protocol === 'responses' ? { response: { usage: data.usage } } : protocol === 'interactions' ? { interaction: { usage: data.usage } } : { usage: data.usage }) };
   fetchMock.mockResolvedValueOnce(sse([event]));
   const observe = vi.fn();
   await expect(complete(connection(protocol, true), { ...request, stream: true }, observe)).rejects.toThrow();
   expect(observe.mock.calls[0][0].usage).toMatchObject({ inputTotal: 20, outputTotal: 5 });
   expect(fetchMock).toHaveBeenCalledOnce();
+});
+
+it('sends Interactions thinking_level and thinking_summaries in generation_config with google-key auth', async () => {
+  queue(response('interactions'));
+  const c = resolveConnection('https://generativelanguage.googleapis.com', 'gkey', 'gemini-4-carbon', {
+    version: 1,
+    protocol: 'interactions',
+    reasoning: { effort: 'high', includeThoughts: true },
+    capabilities: { effortMap: { high: 'high' } },
+  });
+  expect(c.url).toBe('https://generativelanguage.googleapis.com/v1beta/interactions');
+  expect(c.headers['x-goog-api-key']).toBe('gkey');
+  await complete(c, { model: 'gemini-4-carbon', messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'hi' }] });
+  expect(body()).toMatchObject({
+    model: 'gemini-4-carbon',
+    store: false,
+    system_instruction: 'sys',
+    generation_config: { thinking_level: 'high', thinking_summaries: 'auto' },
+  });
+});
+
+it('preserves signed Interactions function_call deltas during streaming', async () => {
+  vi.stubGlobal('fetch', fetchMock);
+  fetchMock.mockResolvedValueOnce(sse([
+    { event_type: 'step.start', index: 0, step: { type: 'function_call' } },
+    { event_type: 'step.delta', index: 0, delta: { type: 'function_call', id: 'c1', name: 'roll', arguments: { sides: 20 }, signature: 'tool-sig' } },
+    { event_type: 'step.stop', index: 0 },
+    { event_type: 'interaction.completed', interaction: { status: 'requires_action', usage: { total_input_tokens: 10, total_output_tokens: 4 } } },
+  ]));
+  const result = await complete(connection('interactions', true), { ...request, stream: true });
+  expect(result.status).toBe('tool_calls');
+  expect(result.message.tool_calls).toEqual([{ id: 'c1', type: 'function', function: { name: 'roll', arguments: '{"sides":20}' } }]);
+  expect(JSON.stringify(result.message.continuation)).toContain('tool-sig');
 });
 
 it('does not turn upstream object keys into inherited billing counters', async () => {

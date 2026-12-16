@@ -30,6 +30,12 @@ export function normalizeUsage(protocol: Protocol, raw: Wire = {}): Usage {
     inputTotal = sum(count(raw.promptTokenCount), count(raw.toolUsePromptTokenCount)); cacheRead = count(raw.cachedContentTokenCount);
     reasoningOutput = count(raw.thoughtsTokenCount); outputTotal = sum(count(raw.candidatesTokenCount), reasoningOutput);
     inputUncached = inputTotal === null ? null : Math.max(0, inputTotal - (cacheRead ?? 0));
+  } else if (protocol === 'interactions') {
+    inputTotal = sum(count(raw.total_input_tokens), count(raw.total_tool_use_tokens));
+    cacheRead = count(raw.total_cached_tokens);
+    reasoningOutput = count(raw.total_thought_tokens);
+    outputTotal = sum(count(raw.total_output_tokens), reasoningOutput);
+    inputUncached = inputTotal === null ? null : Math.max(0, inputTotal - (cacheRead ?? 0));
   } else {
     inputTotal = count(protocol === 'chat' ? raw.prompt_tokens : raw.input_tokens);
     cacheRead = count(object(protocol === 'chat' ? raw.prompt_tokens_details : raw.input_tokens_details).cached_tokens) ?? count(raw.prompt_cache_hit_tokens);
@@ -39,7 +45,7 @@ export function normalizeUsage(protocol: Protocol, raw: Wire = {}): Usage {
   }
   // Impossible cache counts are not allowed to produce a negative/full-price credit.
   if (cacheRead !== null && inputTotal !== null) cacheRead = Math.min(cacheRead, inputTotal);
-  const complete = protocol === 'messages' ? count(raw.input_tokens) !== null && count(raw.output_tokens) !== null : protocol === 'gemini' ? count(raw.promptTokenCount) !== null && count(raw.candidatesTokenCount) !== null : inputTotal !== null && outputTotal !== null;
+  const complete = protocol === 'messages' ? count(raw.input_tokens) !== null && count(raw.output_tokens) !== null : protocol === 'gemini' ? count(raw.promptTokenCount) !== null && count(raw.candidatesTokenCount) !== null : protocol === 'interactions' ? count(raw.total_input_tokens) !== null && count(raw.total_output_tokens) !== null : inputTotal !== null && outputTotal !== null;
   const status = complete ? 'reported' : Object.keys(raw).length ? 'partial' : 'missing';
   return { inputTotal, inputUncached, cacheRead, cacheWrite, outputTotal, reasoningOutput, status, raw: numericUsage(raw) };
 }

@@ -78,7 +78,7 @@ export async function executeImageJob(id: string, job: ImageJob) {
     const dir = await ensureChatImageDir();
     for (const source of result.sources) {
       const bytes = await downloadImage(source, signal);
-      const image = sharp(bytes, { limitInputPixels: 40_000_000, animated: false });
+      const image = sharp(bytes, { limitInputPixels: 80_000_000, animated: false });
       const meta = await image.metadata();
       if (!['png', 'jpeg', 'webp'].includes(meta.format ?? '')) throw new Error('Unsupported generated image');
       const output = await image.rotate().webp({ quality: 90 }).toBuffer();

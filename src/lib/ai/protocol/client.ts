@@ -2,7 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import type { Completion, CompletionEvent, CompletionRequest, Usage } from './types';
 import type { Connection } from './config';
-import { reasoningBody } from './config';
+import { isReasoningActive, reasoningBody } from './config';
 import { ProtocolError } from './errors';
 import { object, validateCalls } from './wire';
 import { mergeUsage, normalizeUsage } from './usage';
@@ -11,7 +11,8 @@ import { chat } from './adapters/chat';
 import { messages } from './adapters/messages';
 import { responses } from './adapters/responses';
 import { gemini } from './adapters/gemini';
-const adapters = { chat, messages, responses, gemini };
+import { interactions } from './adapters/interactions';
+const adapters = { chat, messages, responses, gemini, interactions };
 const messageSchema = z.object({ role: z.enum(['system', 'developer', 'user', 'assistant', 'tool']), content: z.string().nullable().optional(), name: z.string().optional(), tool_call_id: z.string().optional(), tool_calls: z.array(z.object({ id: z.string().min(1), type: z.literal('function'), function: z.object({ name: z.string().min(1), arguments: z.string() }) })).optional(), continuation: z.object({ source: z.string(), payload: z.unknown() }).optional() }).strict();
 export function validateRequest(r: CompletionRequest, c: Connection) {
   if (!r.model?.trim() || !r.messages.length) throw new ProtocolError('request', 'Model and messages are required');
@@ -54,14 +55,20 @@ export type ObserveAttempt = (attempt: Attempt) => Promise<void>;
 export async function* streamCompletion(connection: Connection, input: CompletionRequest, observe?: ObserveAttempt): AsyncGenerator<CompletionEvent> {
   const attemptId = crypto.randomUUID(), adapter = adapters[connection.protocol];
   const r = { ...input, temperature: input.temperature ?? (connection.config.capabilities?.temperature === false ? undefined : input.defaultTemperature), maxOutputTokens: input.maxOutputTokens ?? connection.config.maxOutputTokens };
-  const activeReasoning = r.reasoning ?? connection.config.reasoning;
-  if (connection.protocol === 'messages' && activeReasoning && activeReasoning.enabled !== false && activeReasoning.effort !== 'off') {
+  const reasoningActive = isReasoningActive(connection.config, r);
+  if (connection.protocol === 'messages' && reasoningActive) {
     if (input.temperature !== undefined) throw new ProtocolError('request', 'Temperature conflicts with Messages thinking');
     r.temperature = undefined;
+  } else if ((connection.protocol === 'chat' || connection.protocol === 'responses') && reasoningActive && connection.config.capabilities?.temperature !== true) {
+    if (input.temperature === undefined) r.temperature = undefined;
   }
   validateRequest(r, connection);
   const body = adapter.build(r, connection.source), thinking = reasoningBody(connection.config, r);
   if (connection.protocol === 'gemini') body.generationConfig = { ...object(body.generationConfig), ...thinking };
+  else if (connection.protocol === 'interactions') {
+    const gen = { ...object(body.generation_config), ...thinking };
+    if (Object.keys(gen).length) body.generation_config = gen;
+  }
   else Object.assign(body, thinking);
   if (connection.protocol === 'chat' && connection.config.outputTokenField === 'max_completion_tokens' && body.max_tokens) { body.max_completion_tokens = body.max_tokens; delete body.max_tokens; }
   if (connection.config.capabilities?.reasoningReplay === 'omit' && connection.protocol === 'chat') for (const m of body.messages as Record<string, unknown>[]) { delete m.reasoning; delete m.reasoning_content; delete m.reasoning_details; delete m.encrypted_content; }
@@ -81,7 +88,13 @@ export async function* streamCompletion(connection: Connection, input: Completio
     if (r.stream) {
       for await (const item of readSse(response, signal)) {
         // Capture usage even if this very event also carries an error.
-        const raw = connection.protocol === 'gemini' ? item.usageMetadata : connection.protocol === 'responses' ? object(item.response).usage : item.usage ?? object(item.message).usage;
+        const raw = connection.protocol === 'gemini'
+          ? item.usageMetadata
+          : connection.protocol === 'responses'
+            ? object(item.response).usage
+            : connection.protocol === 'interactions'
+              ? object(item.interaction).usage ?? item.usage
+              : item.usage ?? object(item.message).usage;
         if (raw) usage = normalizeUsage(connection.protocol, mergeUsage(usage.raw, object(raw)));
         yield* accumulator.push(item);
         usage = normalizeUsage(connection.protocol, mergeUsage(usage.raw, accumulator.usage()));
@@ -90,7 +103,12 @@ export async function* streamCompletion(connection: Connection, input: Completio
       data = accumulator.finish();
     } else {
       data = await readJson(response, signal);
-      usage = normalizeUsage(connection.protocol, object(object(data)[connection.protocol === 'gemini' ? 'usageMetadata' : 'usage']));
+      const rawDataUsage = connection.protocol === 'gemini'
+        ? object(data).usageMetadata
+        : connection.protocol === 'interactions'
+          ? object(data).usage ?? object(object(data).interaction).usage
+          : object(data).usage;
+      usage = normalizeUsage(connection.protocol, object(rawDataUsage));
     }
     const result: Completion = { ...adapter.parse(data, connection.source), attemptId };
     usage = result.usage; status = result.status;

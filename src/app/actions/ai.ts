@@ -109,11 +109,8 @@ export async function testAiConnection(endpoint: string, apiKey: string, model: 
       try { return decrypt(p.apiKeyEncrypted) === apiKey; } catch { return false; }
     });
     if (matches.length > 1 && new Set(matches.map(p => JSON.stringify(p.protocolConfig))).size > 1) return { success: false, error: "Ambiguous protocol configuration" };
-    const config = parseProtocolConfig(matches[0]?.protocolConfig);
-    // A five-token probe cannot satisfy a saved thinking budget. Test the
-    // configured generation limits; keep the small legacy probe otherwise.
-    const usesConfiguredBudget = config.reasoning !== undefined || config.maxOutputTokens !== undefined;
-    const request = { model, messages: [{ role: "user" as const, content: "ping" }], ...(usesConfiguredBudget ? {} : { maxOutputTokens: 5 }), timeoutMs: 10000 };
+    parseProtocolConfig(matches[0]?.protocolConfig);
+    const request = { model, messages: [{ role: "user" as const, content: "ping" }], timeoutMs: 10000 };
     const result = matches[0]
       ? await completeForProvider(matches[0], apiKey, parseInt(session.user.id), request)
       : await complete(resolveConnection(endpoint, apiKey, model), request);

@@ -185,10 +185,8 @@ export async function testAiModel(id: number): Promise<Done> {
     const { userId } = await identity();
     const [model] = await db.select().from(aiProviders).where(and(eq(aiProviders.id, id), eq(aiProviders.ownerId, userId)));
     if (!model) throw new Error('forbidden');
-    const config = parseProtocolConfig(model.protocolConfig);
     const result = await completeForProvider(model, decrypt(model.apiKeyEncrypted), userId, {
       model: model.model, messages: [{ role: 'user', content: 'ping' }], timeoutMs: 10000,
-      ...(!config.reasoning && !config.maxOutputTokens ? { maxOutputTokens: 5 } : {}),
     });
     if (result.status !== 'completed' || !result.message.content?.trim()) throw new Error('emptyResponse');
     return { success: true };

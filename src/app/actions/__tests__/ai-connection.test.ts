@@ -18,8 +18,9 @@ it('lets the protocol client apply saved thinking and output budgets to a connec
   expect(state.saved.mock.calls[0][3]).not.toHaveProperty('maxOutputTokens');
   expect(state.saved.mock.calls[0][3].timeoutMs).toBe(10000);
 });
-it('retains the five-token limit for an unsaved legacy Chat probe', async () => {
+it('does not force a five-token limit on unsaved probes', async () => {
   state.complete.mockResolvedValue(result);
   expect(await testAiConnection(endpoint, 'key', 'model')).toEqual({ success: true });
-  expect(state.complete.mock.calls[0][1].maxOutputTokens).toBe(5);
+  expect(state.complete.mock.calls[0][1]).not.toHaveProperty('maxOutputTokens');
+  expect(state.complete.mock.calls[0][1].timeoutMs).toBe(10000);
 });
