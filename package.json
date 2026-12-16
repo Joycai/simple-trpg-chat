@@ -30,7 +30,8 @@
     "test:responsive": "playwright test --config playwright.responsive.config.ts",
     "test:e2e:ui": "playwright test --ui",
     "db:cleanup-assets": "tsx --conditions=react-server src/db/scripts/cleanup-assets.ts",
-    "db:reconcile-images": "tsx --conditions=react-server src/db/scripts/reconcile-image-generations.ts"
+    "db:reconcile-images": "tsx --conditions=react-server src/db/scripts/reconcile-image-generations.ts",
+    "db:migrate-ai": "tsx --conditions=react-server src/db/scripts/apply-ai-migrations.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

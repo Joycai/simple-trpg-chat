@@ -12,7 +12,7 @@
 
 ## 升级
 
-部署前运行 `pnpm db:push`（新增 `image_providers`、`image_generations`；已部署预览版也需补充 `request_encrypted`、`started_at` 及队列索引），然后重启服务。没有新依赖或必填环境变量；沿用 `AI_ENCRYPTION_KEY` 和 `CHAT_IMAGE_DIR`。部署需持久化图片缓存目录。管理员原有缓存清理会同时清理生成的聊天图片，消息保留占位回退。
+部署前可运行 `pnpm db:migrate-ai --apply`（按顺序执行 `2026-10-29-llm-protocol.sql`、`2026-10-29-ai-vendors.sql` 与 `2026-12-16-ai-image-and-assets.sql`）或 `pnpm db:push`（新增 `image_providers`、`image_generations`、`asset_sessions`、`generated_assets` 及 `room_members.portrait_url`；已部署预览版也需补充 `request_encrypted`、`started_at` 及队列索引），然后重启服务。没有新依赖或必填环境变量；沿用 `AI_ENCRYPTION_KEY` 和 `CHAT_IMAGE_DIR`。部署需持久化图片缓存目录。管理员原有缓存清理会同时清理生成的聊天图片，消息保留占位回退。
 
 ## 请求与安全
 
