@@ -182,7 +182,18 @@ export const interactions: Adapter = {
           const delta = object(d.delta);
           const deltaType = string(delta.type);
 
-          if (deltaType === 'thought_signature' || (typeof delta.signature === 'string' && !delta.text && !delta.thought)) {
+          if (
+            deltaType === 'thought_signature' ||
+            (!deltaType &&
+              typeof delta.signature === 'string' &&
+              !delta.text &&
+              !delta.thought &&
+              !delta.name &&
+              !delta.id &&
+              !delta.call_id &&
+              delta.arguments === undefined &&
+              delta.partial_json === undefined)
+          ) {
             step.signature = string(step.signature) + string(delta.signature);
           } else if (deltaType === 'thought' || deltaType === 'thought_delta' || (step.type === 'thought' && (typeof delta.text === 'string' || typeof delta.thought === 'string'))) {
             const thoughtDelta = string(delta.text) || string(delta.thought);

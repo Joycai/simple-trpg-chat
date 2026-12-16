@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/security/url-guard', () => ({ validateApiEndpoint: vi.fn(async () => ({ valid: true })) }));
 import { validateApiEndpoint } from '@/lib/security/url-guard';
-import { downloadImage, requestImage, ImagePreflightError, ImageResponseError } from '../transport';
+import { downloadImage, requestImage, ImageHttpError, ImagePollError, ImagePreflightError } from '../transport';
 import { ImageProviderInput } from '../config';
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 describe('paid image transport boundaries', () => {
@@ -108,8 +108,8 @@ describe('paid image transport boundaries', () => {
       .mockResolvedValueOnce({ valid: false, error: 'blocked' });
     const config = ImageProviderInput.parse({ name: 'wan', modelType: 'wan2.7-image-pro', model: 'wan2.7-image-pro', protocol: 'dashscope-async', apiEndpoint: 'https://dashscope.aliyuncs.com/api/v1', size: '2K', ratePerImage: 1 });
     const err = await requestImage(config, 'portrait', 'secret', AbortSignal.timeout(5000), { pollIntervalMs: 1, maxPollIntervalMs: 2 }).catch(e => e);
+    expect(err).toBeInstanceOf(ImagePollError);
     expect(err).not.toBeInstanceOf(ImagePreflightError);
-    expect(err).toBeInstanceOf(ImageResponseError);
-    expect(err).toMatchObject({ status: 200 });
+    expect(err).not.toBeInstanceOf(ImageHttpError);
   });
 });

@@ -440,6 +440,20 @@ it('sends Interactions thinking_level and thinking_summaries in generation_confi
   });
 });
 
+it('preserves signed Interactions function_call deltas during streaming', async () => {
+  vi.stubGlobal('fetch', fetchMock);
+  fetchMock.mockResolvedValueOnce(sse([
+    { event_type: 'step.start', index: 0, step: { type: 'function_call' } },
+    { event_type: 'step.delta', index: 0, delta: { type: 'function_call', id: 'c1', name: 'roll', arguments: { sides: 20 }, signature: 'tool-sig' } },
+    { event_type: 'step.stop', index: 0 },
+    { event_type: 'interaction.completed', interaction: { status: 'requires_action', usage: { total_input_tokens: 10, total_output_tokens: 4 } } },
+  ]));
+  const result = await complete(connection('interactions', true), { ...request, stream: true });
+  expect(result.status).toBe('tool_calls');
+  expect(result.message.tool_calls).toEqual([{ id: 'c1', type: 'function', function: { name: 'roll', arguments: '{"sides":20}' } }]);
+  expect(JSON.stringify(result.message.continuation)).toContain('tool-sig');
+});
+
 it('does not turn upstream object keys into inherited billing counters', async () => {
   vi.stubGlobal('fetch', fetchMock);
   fetchMock.mockResolvedValueOnce(sse([{ choices: [{ delta: { content: 'hello' }, finish_reason: 'stop' }], usage: JSON.parse('{"__proto__":{"prompt_tokens":1000000,"completion_tokens":1000000}}') }]));

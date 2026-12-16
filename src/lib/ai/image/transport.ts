@@ -5,6 +5,8 @@ import { buildDashScopeTaskRequest, buildImageRequest, parseDashScopeSubmitRespo
 import type { ImageProviderData } from './config';
 /** Validation failed before fetch was invoked: no paid request was sent. */
 export class ImagePreflightError extends Error {}
+/** Post-submit polling failed inconclusively; keep attempt pending for reconciliation instead of refunding. */
+export class ImagePollError extends Error {}
 export class ImageHttpError extends Error {
   constructor(public readonly status: number, public readonly rawUsage: unknown, public readonly requestId: string | null, public readonly providerCode: string | null) {
     super(`Image HTTP ${status}`);
@@ -101,15 +103,17 @@ export async function requestImage(
       try {
         pollResponse = await safeFetch(taskRequest.url, { method: 'GET', headers: taskRequest.headers }, signal);
       } catch (error) {
-        if (error instanceof ImageHttpError && [429, 502, 503, 504].includes(error.status) && transientErrors < 5) {
-          transientErrors++;
-          delay = Math.min(maxDelay, Math.max(1, Math.round(delay * 1.5)));
-          continue;
+        if (error instanceof ImageHttpError && [429, 502, 503, 504].includes(error.status)) {
+          if (transientErrors < 5) {
+            transientErrors++;
+            delay = Math.min(maxDelay, Math.max(1, Math.round(delay * 1.5)));
+            continue;
+          }
+          throw new ImagePollError('DashScope task poll temporarily unavailable');
         }
         // The paid POST was already sent; never surface a poll-time preflight error as unbilled preflight.
         if (error instanceof ImagePreflightError) {
-          const meta = responseMetadata(body, response);
-          throw new ImageResponseError(response.status, meta.rawUsage, meta.requestId, meta.providerCode);
+          throw new ImagePollError('Blocked DashScope task poll endpoint');
         }
         throw error;
       }
@@ -127,7 +131,7 @@ export async function requestImage(
       delay = Math.min(maxDelay, Math.max(1, Math.round(delay * 1.5)));
     }
   } catch (error) {
-    if (signal.aborted || error instanceof ImageHttpError || error instanceof ImagePreflightError) throw error;
+    if (signal.aborted || error instanceof ImageHttpError || error instanceof ImagePreflightError || error instanceof ImagePollError) throw error;
     const meta = responseMetadata(body, response);
     throw new ImageResponseError(response.status, meta.rawUsage, meta.requestId, meta.providerCode);
   }
