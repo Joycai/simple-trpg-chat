@@ -5,7 +5,7 @@ import { normalizeUsage } from '@/lib/ai/protocol/usage';
 import { recordTokenUsage } from '@/lib/ai/usage';
 const schema = z.object({
   userId: z.number().int().positive(), providerId: z.number().int().positive(), attemptId: z.string().uuid(),
-  model: z.string().min(1), protocol: z.enum(['chat', 'messages', 'responses', 'gemini']), status: z.string().min(1),
+  model: z.string().min(1), protocol: z.enum(['chat', 'messages', 'responses', 'gemini', 'interactions']), status: z.string().min(1),
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   rates: z.object({ input: z.number().nonnegative(), cached: z.number().nonnegative(), output: z.number().nonnegative() }),
   usage: z.object({ raw: z.record(z.string(), z.unknown()) }),

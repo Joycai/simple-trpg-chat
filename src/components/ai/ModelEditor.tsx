@@ -37,7 +37,7 @@ export function ModelEditor({ vendor, model, admin, onClose, onSaved }: { vendor
       isShared: admin && shared, tokenRateInput: admin ? Number(rates[0]) : 0, tokenRateCached: admin ? Number(rates[1]) : 0, tokenRateOutput: admin ? Number(rates[2]) : 0 });
     if (result.success) { await onSaved(); close(); } return result;
   }, { fallbackError: t('saveFailed'), keepPendingOnSuccess: true });
-  const dialects = protocol === 'chat' ? ['auto', 'thinking', 'enable_thinking'] : protocol === 'responses' ? ['auto'] : protocol === 'messages' ? ['auto', 'adaptive', 'budget', 'thinking'] : ['auto', 'level', 'budget'];
+  const dialects = protocol === 'chat' ? ['auto', 'thinking', 'enable_thinking'] : (protocol === 'responses' || protocol === 'interactions') ? ['auto'] : protocol === 'messages' ? ['auto', 'adaptive', 'budget', 'thinking'] : ['auto', 'level', 'budget'];
   const dialect = config.capabilities?.thinkingDialect;
   const effort = config.reasoning?.effort;
   const geminiNeedsDialect = protocol === 'gemini' && !dialect;
@@ -82,9 +82,9 @@ export function ModelEditor({ vendor, model, admin, onClose, onSaved }: { vendor
             patch({ reasoning: value === undefined ? undefined : { ...config.reasoning, budgetTokens: value } });
           }
         }} /> : (!geminiNeedsDialect && effort) ? <Field label={t('wireEffort')} value={config.capabilities?.effortMap?.[effort] ?? ''} onChange={e => patch(setEffortMapping(config, effort, e.target.value))} /> : null}
-        {dialect && dialect !== 'level' && protocol !== 'responses' && <Choice label={t('thinking')} value={config.reasoning?.enabled === undefined ? 'auto' : String(config.reasoning.enabled)} options={['auto', 'true', 'false'].map(id => ({ id, label: t(id === 'auto' ? 'unspecified' : id === 'true' ? 'enabled' : 'disabled') }))} onChange={v => patch(setThinkingEnabled(config, v === 'auto' ? undefined : v === 'true'))} />}
+        {dialect && dialect !== 'level' && protocol !== 'responses' && protocol !== 'interactions' && <Choice label={t('thinking')} value={config.reasoning?.enabled === undefined ? 'auto' : String(config.reasoning.enabled)} options={['auto', 'true', 'false'].map(id => ({ id, label: t(id === 'auto' ? 'unspecified' : id === 'true' ? 'enabled' : 'disabled') }))} onChange={v => patch(setThinkingEnabled(config, v === 'auto' ? undefined : v === 'true'))} />}
         {protocol === 'responses' && <Choice label={t('reasoningSummary')} value={config.reasoning?.summary ?? 'unset'} options={[{ id: 'unset', label: t('unspecified') }, { id: 'auto', label: t('summaryAuto') }, { id: 'concise', label: t('summaryConcise') }, { id: 'detailed', label: t('summaryDetailed') }]} onChange={v => patch(setReasoningOption(config, { summary: v === 'unset' ? undefined : v as NonNullable<ProtocolConfig['reasoning']>['summary'] }))} />}
-        {protocol === 'gemini' && <Choice label={t('includeThoughts')} value={config.reasoning?.includeThoughts === undefined ? 'unset' : String(config.reasoning.includeThoughts)} options={[{ id: 'unset', label: t('unspecified') }, { id: 'true', label: t('enabled') }, { id: 'false', label: t('disabled') }]} onChange={v => patch(setReasoningOption(config, { includeThoughts: v === 'unset' ? undefined : v === 'true' }))} />}
+        {(protocol === 'gemini' || protocol === 'interactions') && <Choice label={t('includeThoughts')} value={config.reasoning?.includeThoughts === undefined ? 'unset' : String(config.reasoning.includeThoughts)} options={[{ id: 'unset', label: t('unspecified') }, { id: 'true', label: t('enabled') }, { id: 'false', label: t('disabled') }]} onChange={v => patch(setReasoningOption(config, { includeThoughts: v === 'unset' ? undefined : v === 'true' }))} />}
         {protocol === 'messages' && !!dialect && <Choice label={t('thinkingDisplay')} value={config.reasoning?.display ?? 'unset'} options={[{ id: 'unset', label: t('unspecified') }, { id: 'summarized', label: t('displaySummarized') }, { id: 'omitted', label: t('displayOmitted') }]} onChange={v => patch(setReasoningOption(config, { display: v === 'unset' ? undefined : v as NonNullable<ProtocolConfig['reasoning']>['display'] }))} />}
 
       </div>

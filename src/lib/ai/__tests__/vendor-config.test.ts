@@ -10,9 +10,24 @@ describe('Vendor/model configuration', () => {
     expect(vendorSchema.safeParse({ name: 'x', platform: 'custom', routes: [route, route] }).success).toBe(false);
     for (const value of [-1, NaN, Infinity]) expect(modelSchema.safeParse({ ...model, tokenRateInput: value }).success).toBe(false);
   });
-  it.each(['chat', 'responses', 'messages', 'gemini'] as const)('resolves %s from the selected vendor route', protocol => {
+  it.each(['chat', 'responses', 'messages', 'gemini', 'interactions'] as const)('resolves %s from the selected vendor route', protocol => {
     const result = modelConnection([{ protocol, endpoint: 'https://api.example/v1', endpointMode: 'base' }], { ...model, protocol });
     expect(resolveConnection(result.apiEndpoint, 'key', 'm', result.protocolConfig).protocol).toBe(protocol);
+  });
+  it('allows a vendor to hold all five protocol routes and presets Gemini Interactions on Google', () => {
+    const googleRoutes = presetRoutes('google');
+    expect(googleRoutes.map(r => r.protocol)).toEqual(['gemini', 'interactions', 'chat']);
+    expect(vendorSchema.safeParse({
+      name: 'Multi',
+      platform: 'custom',
+      routes: [
+        { protocol: 'chat', endpoint: 'https://api.example/v1', endpointMode: 'base' },
+        { protocol: 'responses', endpoint: 'https://api.example/v1', endpointMode: 'base' },
+        { protocol: 'messages', endpoint: 'https://api.example/v1', endpointMode: 'base' },
+        { protocol: 'gemini', endpoint: 'https://api.example/v1beta', endpointMode: 'base' },
+        { protocol: 'interactions', endpoint: 'https://api.example/v1beta', endpointMode: 'base' },
+      ],
+    }).success).toBe(true);
   });
   it('prevents unavailable route selection', () => {
     expect(() => modelConnection(presetRoutes('openai'), { ...model, protocol: 'messages' })).toThrow('routeInUse');

@@ -28,8 +28,8 @@ export async function requestHttp(url: string, init: RequestInit, signal: AbortS
     let errorBody: Wire = {};
     try { errorBody = await readJson(response, signal); }
     catch (error) { if (signal.aborted) throw error; }
-    const rawUsage = object(errorBody.usage ?? errorBody.usageMetadata ?? object(errorBody.response).usage);
-    const hasGeneration = Object.keys(rawUsage).length > 0 || !!errorBody.choices || !!errorBody.output || !!errorBody.candidates;
+    const rawUsage = object(errorBody.usage ?? errorBody.usageMetadata ?? object(errorBody.response).usage ?? object(errorBody.interaction).usage);
+    const hasGeneration = Object.keys(rawUsage).length > 0 || !!errorBody.choices || !!errorBody.output || !!errorBody.candidates || !!errorBody.steps || !!errorBody.outputs;
     if (hasGeneration || attempt >= 2 || ![429, 502, 503, 504].includes(response.status)) {
       const failure = new ProtocolError('upstream', `AI API error (${response.status})`, undefined, response.status);
       failure.rawUsage = rawUsage;

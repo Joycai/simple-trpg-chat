@@ -44,6 +44,12 @@ export const AI_VENDORS: AiVendor[] = [
     badgeLetters: "OA",
     modelListAuth: "bearer",
     models: [
+      { id: "gpt-6.3-astra" },
+      { id: "gpt-6.2" },
+      { id: "gpt-6.1" },
+      { id: "gpt-6" },
+      { id: "gpt-6-sol" },
+      { id: "gpt-6-luna" },
       { id: "gpt-4o", tokenRateInput: 0.15, tokenRateCached: 0.075, tokenRateOutput: 0.6 },
     ],
   },
@@ -54,6 +60,10 @@ export const AI_VENDORS: AiVendor[] = [
     badgeLetters: "GG",
     modelListAuth: "bearer",
     models: [
+      { id: "gemini-4-carbon" },
+      { id: "gemini-4-hydrogen" },
+      { id: "gemini-4-neon" },
+      { id: "gemini-4-argon" },
       { id: "gemini-2.5-flash", tokenRateInput: 0.3, tokenRateCached: 0.075, tokenRateOutput: 2.5 },
       { id: "gemini-2.5-pro", tokenRateInput: 1.25, tokenRateCached: 0.31, tokenRateOutput: 10 },
     ],

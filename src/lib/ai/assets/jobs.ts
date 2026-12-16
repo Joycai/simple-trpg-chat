@@ -41,7 +41,7 @@ export async function executeAssetJob(id: string, job: AssetJob) {
     await db.update(imageGenerations).set({ receiptEncrypted: encrypt(JSON.stringify(result)), rawUsage, imageCount: count, status: 'generated' }).where(eq(imageGenerations.id, id));
     // Contract requests one image; keep a single candidate even if upstream returns extras.
     const bytes = await downloadImage(result.sources[0], signal);
-    const image = sharp(bytes, { limitInputPixels: 40_000_000, animated: false });
+    const image = sharp(bytes, { limitInputPixels: 80_000_000, animated: false });
     if (!['png', 'jpeg', 'webp'].includes((await image.metadata()).format ?? '')) throw new Error('Invalid format');
     const output = await image.rotate().resize({ width: 4096, height: 4096, fit: 'inside', withoutEnlargement: true }).webp({ quality: 90 }).toBuffer();
     if (!(await assetJobAllowed(job))) throw new Error('Revoked');

@@ -43,6 +43,11 @@ describe('image model contracts', () => {
     expect(req.headers).toHaveProperty('x-goog-api-key', 'key');
     expect(req.headers).not.toHaveProperty('Authorization');
     expect(req.body).toHaveProperty('generationConfig', { responseModalities: ['IMAGE'], imageConfig: { imageSize: '1K', aspectRatio: '1:1' } });
+
+    const nb3 = ImageProviderInput.parse({ name: 'NB3', modelType: 'nano-banana-3', model: 'gemini-nano-banana-3', protocol: 'gemini', apiEndpoint: 'https://generativelanguage.googleapis.com/v1beta', size: '8K', ratePerImage: 1 });
+    expect(buildImageRequest(nb3, 'portrait', 'key').body).toHaveProperty('generationConfig', { responseModalities: ['IMAGE'], imageConfig: { imageSize: '8K', aspectRatio: '1:1' } });
+    expect(imageSizes('gpt-image-2.6-sunburst', 'openai-images')).toContain('1024x1024');
+    expect(imageSizes('gpt-image-2.6-flare', 'openai-images')).toContain('1536x1024');
   });
 });
 describe('image response parsing', () => {

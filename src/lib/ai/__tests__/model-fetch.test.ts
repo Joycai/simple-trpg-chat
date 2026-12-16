@@ -47,9 +47,16 @@ describe("parseModelsResponse", () => {
     expect(parseModelsResponse(json)).toEqual(["claude-haiku-4-5", "claude-sonnet-5"]);
   });
 
-  it("strips the Google models/ prefix and handles the native { models } shape", () => {
+  it("strips the Google models/ prefix, handles native { models }, and filters non-chat models when supportedGenerationMethods is present", () => {
     expect(parseModelsResponse({ data: [{ id: "models/gemini-2.5-flash" }] })).toEqual(["gemini-2.5-flash"]);
     expect(parseModelsResponse({ models: [{ name: "models/gemini-2.5-pro" }] })).toEqual(["gemini-2.5-pro"]);
+    expect(parseModelsResponse({
+      models: [
+        { name: "models/gemini-4-carbon", supportedGenerationMethods: ["generateContent", "createInteraction"] },
+        { name: "models/text-embedding-004", supportedGenerationMethods: ["embedContent"] },
+        { name: "models/imagen-4", supportedGenerationMethods: ["predict"] },
+      ],
+    })).toEqual(["gemini-4-carbon"]);
   });
 
   it("dedupes and sorts", () => {
@@ -90,6 +97,12 @@ describe("vendor registry", () => {
     expect(getVendorModelPreset("deepseek", "not-a-model")).toBeUndefined();
     expect(getVendorModelPreset("nope", "x")).toBeUndefined();
   });
+  it("includes GPT-6 series on OpenAI and Gemini 4 series on Google presets", () => {
+    expect(getVendor("openai")?.models.map(m => m.id)).toContain("gpt-6.3-astra");
+    expect(getVendor("openai")?.models.map(m => m.id)).toContain("gpt-6");
+    expect(getVendor("google")?.models.map(m => m.id)).toContain("gemini-4-carbon");
+    expect(getVendor("google")?.models.map(m => m.id)).toContain("gemini-4-hydrogen");
+  });
 });
 
 
@@ -98,6 +111,10 @@ describe("native protocol model listing", () => {
     expect(buildModelsRequest("google", "https://generativelanguage.googleapis.com/v1beta", "test", { version: 1, protocol: "gemini" })).toMatchObject({
       url: "https://generativelanguage.googleapis.com/v1beta/models", headers: { "x-goog-api-key": "test" },
     });
+    expect(buildModelsRequest("google", "https://generativelanguage.googleapis.com/v1beta", "test", { version: 1, protocol: "interactions" })).toMatchObject({
+      url: "https://generativelanguage.googleapis.com/v1beta/models", headers: { "x-goog-api-key": "test" },
+    });
+    expect(buildModelsRequest("google", "https://generativelanguage.googleapis.com/v1beta/interactions", "test", { version: 1, protocol: "interactions", endpointMode: "full" }).url).toBe("https://generativelanguage.googleapis.com/v1beta/models");
   });
   it("strips a full Responses endpoint before listing models", () => {
     expect(buildModelsRequest("openai", "https://api.openai.com/v1/responses", "test", { version: 1, protocol: "responses", endpointMode: "full" }).url).toBe("https://api.openai.com/v1/models");

@@ -4,7 +4,7 @@ Implemented 2026-10-29. The room SSE contract is unchanged. Configuration now us
 
 ## Entry points and boundaries
 
-`src/lib/ai/protocol/` contains four adapters (`chat`, `messages`, `responses`, `gemini`), a shared HTTP transport, typed request/response validation, capability settings and usage normalization. `completeForProvider()` is the accounting-aware entry point for bots, summaries, import, announcers and saved-provider connection tests. `complete()` / `streamCompletion()` are lower-level interfaces. Model listing reuses connection resolution and bounded HTTP transport.
+`src/lib/ai/protocol/` contains five adapters (`chat`, `messages`, `responses`, `gemini`, `interactions`), a shared HTTP transport, typed request/response validation, capability settings and usage normalization. `completeForProvider()` is the accounting-aware entry point for bots, summaries, import, announcers and saved-provider connection tests. `complete()` / `streamCompletion()` are lower-level interfaces. Model listing reuses connection resolution and bounded HTTP transport.
 
 The business layer consumes normalized text, tool calls, status and usage. A stream can be aggregated by `complete()` without changing when the UI displays text. The protocol layer does not execute tools or change permissions. Agent tool calls still execute sequentially with a whitelist, four tool rounds and one final prose round.
 
@@ -14,6 +14,7 @@ The business layer consumes normalized text, tool calls, status and usage. A str
 | Messages | `https://api.anthropic.com/v1` | `x-api-key` + version | Full content blocks, including signatures and redacted thinking |
 | Responses | `https://api.openai.com/v1` | Bearer | Full output items, including encrypted reasoning and function call IDs |
 | Gemini | `https://generativelanguage.googleapis.com/v1beta` | `x-goog-api-key` | Full parts and thought signatures; generated internal tool IDs pair results |
+| Interactions | `https://generativelanguage.googleapis.com/v1beta` | `x-goog-api-key` | Stateless `store: false` steps (`thought`, `model_output`, `function_call`) and signatures |
 
 Only Chat-style function tools are exposed to business callers. Their schemas and choices are translated at the adapter boundary. Missing/duplicate call IDs, malformed argument JSON, unpaired results and cross-route continuation are rejected. Incomplete/blocked responses never lead to tool execution. `pause_turn` is an incomplete state, not an automatic continuation loop.
 
@@ -71,6 +72,7 @@ Normalized usage separates input total, uncached input, cache reads/writes, outp
 - Chat/Responses reasoning is a subset of output, not an extra charge; cache aliases are not added twice.
 - Messages input total includes its non-overlapping input/cache-read/cache-write buckets.
 - Gemini output includes candidate and thought tokens; tool-use prompt input is included when reported.
+- Interactions input sums `total_input_tokens` + `total_tool_use_tokens` (`total_cached_tokens` tracked separately) and sums `total_output_tokens` + `total_thought_tokens`.
 - Usage is retained before empty text, refusals and parse failures are handled. Stream usage snapshots replace corresponding counters rather than being summed repeatedly; omitted nested counters retain earlier evidence.
 
 `ai_usage_attempts` records a unique logical-generation ID, actual model/protocol, terminal status, normalized/raw usage and request-time rate snapshot. Pre-generation HTTP status retries are one logical generation; a tool loop has one receipt per generation. The receipt, daily aggregate and point deduction are transactional. Duplicate receipt IDs cannot deduct twice. Missing usage records evidence but makes no aggregate/point entry; partial usage records the known counts with its status retained. If only cached input is known, that count also contributes to the daily input total. Receipt values are authoritative for settlement. Point-log amounts equal the actual balance change, including when the nonnegative balance floor limits a deduction.
