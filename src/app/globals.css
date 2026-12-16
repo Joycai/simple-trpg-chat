@@ -666,3 +666,36 @@ body {
 .notebook-note-body strong {
   color: var(--theme-nb-strong-color, inherit);
 }
+
+/* ============================================================
+   AI catalog progressive disclosure (accordion / <details>)
+   ============================================================ */
+details.ai-disclosure > summary {
+  list-style: none;
+}
+details.ai-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+details.ai-disclosure > summary .ai-disclosure-chevron {
+  rotate: -90deg;
+}
+details.ai-disclosure[open] > summary .ai-disclosure-chevron {
+  rotate: 0deg;
+}
+details.ai-disclosure::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+details.ai-disclosure:not([open])::details-content {
+  block-size: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  details.ai-disclosure > summary .ai-disclosure-chevron {
+    transition: rotate 0.18s ease;
+  }
+  details.ai-disclosure::details-content {
+    transition: block-size 0.22s ease-in-out, content-visibility 0.22s ease-in-out, display 0.22s ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
