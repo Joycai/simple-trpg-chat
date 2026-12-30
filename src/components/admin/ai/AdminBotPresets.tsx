@@ -152,7 +152,7 @@ export function AdminBotPresets({ presets }: AdminBotPresetsProps) {
         {editingId === null && (
           <button
             onClick={() => { setShowCreate(v => !v); setCreateError(""); }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-theme text-sm font-bold border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-theme text-sm font-bold border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 transition active:scale-[0.97] cursor-pointer"
           >
             <Plus className="w-4 h-4" /> {t("addPreset")}
           </button>
@@ -175,28 +175,28 @@ export function AdminBotPresets({ presets }: AdminBotPresetsProps) {
                 {t("editPreset")}
               </h3>
               <button type="button" onClick={close} disabled={updating}
-                className="p-1 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition cursor-pointer disabled:opacity-50">
+                className="p-1 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition active:scale-[0.97] cursor-pointer disabled:opacity-50">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={(e) => handleUpdateSubmit(e, close)} className="p-5 flex flex-col gap-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs text-text-dim font-medium">{t("presetName")}</label>
                   <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={t("presetNamePlaceholder")} required
-                    className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-sm placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
+                    className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-base sm:text-sm placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs text-text-dim font-medium">{t("defaultNickname")} @</label>
                   <input value={editDefaultNickname} onChange={(e) => setEditDefaultNickname(e.target.value)} placeholder={t("defaultNicknamePlaceholder")} required
-                    className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-sm font-theme-mono placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
+                    className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-base sm:text-sm font-theme-mono placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
                 </div>
               </div>
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs text-text-dim font-medium">{t("systemPrompt")}</label>
                 <textarea value={editSystemPrompt} onChange={(e) => setEditSystemPrompt(e.target.value)} placeholder={t("promptPlaceholder")} rows={5} required
-                  className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-sm font-theme-mono resize-none placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
+                  className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-base sm:text-sm font-theme-mono resize-none placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
               </div>
 
               <label className={`flex items-start gap-3 px-3.5 py-3 rounded-theme border cursor-pointer transition ${editAllowEditPrompt ? "border-primary/50 bg-primary/10" : "border-input-border bg-input-bg hover:bg-surface-alt"}`}>
@@ -214,17 +214,17 @@ export function AdminBotPresets({ presets }: AdminBotPresetsProps) {
                 <p className="text-xs text-danger">{editError || deleteError?.text}</p>
               )}
 
-              <div className="flex items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button type="button" disabled={updating}
                   onClick={() => editingId !== null && handleDelete(editingId, editName)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-theme text-sm font-medium border border-danger/40 text-danger hover:bg-danger/10 transition cursor-pointer disabled:opacity-50">
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-theme text-sm font-medium border border-danger/40 text-danger hover:bg-danger/10 transition active:scale-[0.97] cursor-pointer disabled:opacity-50">
                   <Trash2 className="w-4 h-4" /> {t("delete")}
                 </button>
                 <div className="flex items-center gap-3 ml-auto">
                   <button type="button" onClick={close} disabled={updating}
-                    className="px-4 py-2 text-sm text-text-muted hover:text-text transition cursor-pointer disabled:opacity-50">{tCommon("cancel")}</button>
+                    className="px-4 py-2 text-sm text-text-muted hover:text-text transition active:scale-[0.97] cursor-pointer disabled:opacity-50">{tCommon("cancel")}</button>
                   <button type="submit" disabled={updating}
-                    className="px-6 py-2.5 bg-gradient-to-b from-primary to-primary/85 hover:brightness-110 text-primary-foreground rounded-theme font-bold text-sm transition cursor-pointer shadow-[var(--theme-glow)] disabled:opacity-50">
+                    className="px-6 py-2.5 bg-gradient-to-b from-primary to-primary/85 hover:brightness-110 text-primary-foreground rounded-theme font-bold text-sm transition active:scale-[0.97] cursor-pointer shadow-[var(--theme-glow)] disabled:opacity-50">
                     {updating ? t("savingPreset") : t("savePreset")}
                   </button>
                 </div>
@@ -255,28 +255,28 @@ export function AdminBotPresets({ presets }: AdminBotPresetsProps) {
                 <p className="text-xs text-text-muted mt-1">{t("presetModalDesc")}</p>
               </div>
               <button type="button" onClick={close} disabled={creating}
-                className="p-1 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition cursor-pointer disabled:opacity-50">
+                className="p-1 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition active:scale-[0.97] cursor-pointer disabled:opacity-50">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={(e) => handleCreate(e, close)} className="p-5 flex flex-col gap-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs text-text-dim font-medium">{t("presetName")}</label>
                   <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("presetNamePlaceholder")} required
-                    className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-sm placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
+                    className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-base sm:text-sm placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs text-text-dim font-medium">{t("defaultNickname")} @</label>
                   <input value={defaultNickname} onChange={(e) => setDefaultNickname(e.target.value)} placeholder={t("defaultNicknamePlaceholder")} required
-                    className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-sm font-theme-mono placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
+                    className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-base sm:text-sm font-theme-mono placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
                 </div>
               </div>
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs text-text-dim font-medium">{t("systemPrompt")}</label>
                 <textarea value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} placeholder={t("promptPlaceholder")} rows={5} required
-                  className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-sm font-theme-mono resize-none placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
+                  className="px-3.5 py-2.5 bg-input-bg border border-input-border rounded-theme text-text text-base sm:text-sm font-theme-mono resize-none placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary" />
               </div>
 
               <label className={`flex items-start gap-3 px-3.5 py-3 rounded-theme border cursor-pointer transition ${allowEditPrompt ? "border-primary/50 bg-primary/10" : "border-input-border bg-input-bg hover:bg-surface-alt"}`}>
@@ -292,11 +292,11 @@ export function AdminBotPresets({ presets }: AdminBotPresetsProps) {
 
               {createError && <p className="text-xs text-danger">{createError}</p>}
 
-              <div className="flex items-center justify-end gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
                 <button type="button" onClick={close} disabled={creating}
-                  className="px-4 py-2 text-sm text-text-muted hover:text-text transition cursor-pointer disabled:opacity-50">{tCommon("cancel")}</button>
+                  className="px-4 py-2 text-sm text-text-muted hover:text-text transition active:scale-[0.97] cursor-pointer disabled:opacity-50">{tCommon("cancel")}</button>
                 <button type="submit" disabled={creating}
-                  className="px-6 py-2.5 bg-gradient-to-b from-primary to-primary/85 hover:brightness-110 text-primary-foreground rounded-theme font-bold text-sm transition cursor-pointer shadow-[var(--theme-glow)] disabled:opacity-50">
+                  className="px-6 py-2.5 bg-gradient-to-b from-primary to-primary/85 hover:brightness-110 text-primary-foreground rounded-theme font-bold text-sm transition active:scale-[0.97] cursor-pointer shadow-[var(--theme-glow)] disabled:opacity-50">
                   {creating ? t("savingPreset") : t("createPreset")}
                 </button>
               </div>
@@ -316,7 +316,7 @@ export function AdminBotPresets({ presets }: AdminBotPresetsProps) {
             <button
               key={preset.id}
               onClick={() => startEdit(preset)}
-              className={`group inline-flex items-center gap-2 px-3.5 py-2.5 rounded-theme border bg-surface-alt/40 transition cursor-pointer ${
+              className={`group inline-flex max-w-full [overflow-wrap:anywhere] items-center gap-2 px-3.5 py-2.5 rounded-theme border bg-surface-alt/40 transition active:scale-[0.97] cursor-pointer ${
                 editingId === preset.id ? "border-primary/60 bg-primary/10" : "border-border hover:border-primary/40 hover:bg-surface-alt"
               }`}
               title={preset.systemPrompt}

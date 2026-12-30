@@ -40,7 +40,7 @@ export default async function AdminConfigPage() {
   const [siteTheme, siteMode] = await Promise.all([getSiteTheme(), getSiteThemeMode()]);
 
   return (
-    <div className="p-4 md:p-6 max-w-5xl mx-auto">
+    <div className="p-4 md:p-8 max-w-6xl mx-auto">
       <AdminConfigClient
         initialTitle={cfg.site_title ?? ""}
         initialIcp={cfg.site_icp ?? ""}

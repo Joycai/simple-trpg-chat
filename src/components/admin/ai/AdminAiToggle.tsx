@@ -25,7 +25,7 @@ export function AdminAiToggle({ initialEnabled }: AdminAiToggleProps) {
   };
 
   return (
-    <div className="bg-surface theme-border border border-border rounded-theme p-5 flex flex-col gap-3">
+    <div className="bg-surface theme-border border border-border rounded-theme shadow-lg p-5 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           <span className="w-11 h-11 rounded-theme bg-ai/15 text-ai flex items-center justify-center shrink-0">
@@ -42,7 +42,7 @@ export function AdminAiToggle({ initialEnabled }: AdminAiToggleProps) {
           role="switch"
           aria-checked={enabled}
           aria-label={t("aiEnableTitle")}
-          className={`relative w-14 h-7 rounded-full transition-colors duration-200 shrink-0 cursor-pointer disabled:opacity-60 ${
+          className={`relative w-14 h-7 rounded-full transition-colors duration-200 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ai/50 disabled:opacity-60 ${
             enabled ? "bg-ai shadow-[0_0_14px_rgb(var(--theme-ai)/0.5)]" : "bg-text-dim/30"
           }`}
         >
