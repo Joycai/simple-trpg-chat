@@ -67,7 +67,7 @@ export function AuthShell({
           </a>
         </p>
         <FilingFooter icp={icp} icpUrl={icpUrl} policeIcon={policeIcon} policeHtml={policeHtml} />
-        <p className="text-[10px] text-text-dim/60 font-theme-mono">v{version}</p>
+        <p className="text-[10px] text-text-dim font-theme-mono">v{version}</p>
       </footer>
     </main>
   );

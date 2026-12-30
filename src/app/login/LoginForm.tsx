@@ -150,7 +150,7 @@ export function LoginForm({ noticeReason, noticeIp, registrationEnabled, ...site
           </button>
         </p>
         <details className="group text-center">
-          <summary className="text-[11px] text-text-dim/80 hover:text-text-muted cursor-pointer list-none select-none inline-flex items-center gap-1">
+          <summary className="text-[11px] text-text-dim hover:text-text-muted cursor-pointer list-none select-none inline-flex items-center gap-1">
             {t("defaultAdminHintToggle")}
             <ChevronDown className="w-3 h-3 group-open:rotate-180" />
           </summary>

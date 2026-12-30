@@ -548,8 +548,8 @@ export function AdminConfigClient({
 
       {/* Footer save bar */}
       <div
-        className={`sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-theme border transition-[border-color,box-shadow,background-color] backdrop-blur-md ${
-          isDirty ? "bg-surface/95 border-primary/50 shadow-xl" : "bg-surface/85 border-border shadow-md"
+        className={`sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-theme border bg-surface transition-[border-color,box-shadow] ${
+          isDirty ? "border-primary/50 shadow-xl" : "border-border shadow-md"
         }`}
       >
         <div role="status" className="text-xs empty:hidden">

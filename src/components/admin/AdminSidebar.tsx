@@ -206,6 +206,7 @@ export function AdminSidebar({ siteName, ...utilities }: AdminSidebarProps) {
         <OverlayShell
           portal
           variant="drawer"
+          layerClassName="z-50"
           ariaLabel={t("moreMenuTitle")}
           onClose={() => setMoreOpen(false)}
           panelClassName="w-[min(20rem,86vw)] h-full bg-surface border-l border-border shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
