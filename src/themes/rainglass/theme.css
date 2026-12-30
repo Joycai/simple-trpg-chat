@@ -198,6 +198,7 @@
 }
 /* Menus & dialogs — nearly opaque for readability over busy content. */
 [data-theme="rainglass"] .overlay-pop.theme-border,
+[data-theme="rainglass"] .composer-popover.theme-border,
 [data-theme="rainglass"] .overlay-modal.theme-border,
 [data-theme="rainglass"] .overlay-drawer {
   background-color: rgb(var(--theme-surface) / 0.95) !important;
@@ -518,6 +519,7 @@
 /* Menus & dialogs sit over busy content — keep them nearly opaque (readability)
    with only a faint 2px frost, unlike the airier cards/header over the page bg. */
 [data-theme="rainglass"][data-mode="dark"] .overlay-pop.theme-border,
+[data-theme="rainglass"][data-mode="dark"] .composer-popover.theme-border,
 [data-theme="rainglass"][data-mode="dark"] .overlay-modal.theme-border,
 [data-theme="rainglass"][data-mode="dark"] .overlay-drawer {
   background-color: rgb(var(--theme-surface) / 0.94) !important;

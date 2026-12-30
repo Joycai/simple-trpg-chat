@@ -6,6 +6,7 @@ import { readStatusView } from "@/lib/rules";
 import { RESOURCE_ICON, DERIVED_ICON, DEFAULT_RESOURCE_COLOR } from "@/components/room/character/resource-visuals";
 
 interface ResourceStatusTooltipProps {
+  tooltipRef?: React.RefObject<HTMLDivElement | null>;
   loading: boolean;
   charData: CharacterData | null;
   nickname: string;
@@ -32,6 +33,7 @@ function ratioColor(pct: number): string {
  * (`customAttributes.statusLimit` caps how many).
  */
 export function ResourceStatusTooltip({
+  tooltipRef,
   loading,
   charData,
   nickname,
@@ -52,8 +54,9 @@ export function ResourceStatusTooltip({
 
   return createPortal(
     <div
-      className="fixed w-52 bg-surface/95 border border-border shadow-2xl rounded-theme p-3 text-xs text-text flex flex-col gap-2.5 select-none animate-in fade-in zoom-in-95 origin-top-left z-[100]"
-      style={{ top: coords.top, left: coords.left }}
+      ref={tooltipRef}
+      className="fixed w-52 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain bg-surface/95 border border-border shadow-2xl rounded-theme p-3 text-xs text-text flex flex-col gap-2.5 select-none animate-in fade-in zoom-in-95 origin-top-left z-[100]"
+      style={{ top: coords.top, left: coords.left, maxHeight: `calc(100dvh - ${coords.top + 8}px)` }}
       onClick={(e) => e.stopPropagation()}
     >
       {loading ? (

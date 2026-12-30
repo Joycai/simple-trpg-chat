@@ -1,8 +1,9 @@
 "use client";
 
-import { memo, useEffect, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { formatTime } from "@/lib/format/time";
+import { ViewportPopover } from "@/components/shared/ViewportPopover";
 import { ImagePreview } from "@/components/shared/ImagePreview";
 import { MarkdownRenderer } from "@/components/shared/MarkdownRenderer";
 import { Icons } from "@/components/shared/icons";
@@ -86,6 +87,7 @@ export const MessageBubble = memo(function MessageBubble({
   // useSyncExternalStore returns the server snapshot (false) during SSR and the
   // client snapshot (true) thereafter, avoiding the setState-in-effect pattern.
   const mounted = useSyncExternalStore(subscribeNoop, getClientTrue, getServerFalse);
+  const senderNameRef = useRef<HTMLSpanElement>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -104,15 +106,8 @@ export const MessageBubble = memo(function MessageBubble({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const { avatarRef, isHovered, charData, loading, coords, handleMouseEnter, handleMouseLeave } =
+  const { avatarRef, tooltipRef, isOpen, charData, loading, coords, handleMouseEnter, handleMouseLeave, togglePin: handleTogglePin } =
     useAvatarHoverCard({ roomId, senderId, canView });
-
-  useEffect(() => {
-    if (!showMenu) return;
-    const handleOutsideClick = () => setShowMenu(false);
-    document.addEventListener("click", handleOutsideClick);
-    return () => document.removeEventListener("click", handleOutsideClick);
-  }, [showMenu]);
 
   const isDice = type === "dice";
   const isImage = type === "image";
@@ -142,7 +137,18 @@ export const MessageBubble = memo(function MessageBubble({
       {/* Avatar Wrapper */}
       <div
         ref={avatarRef}
-        className="relative shrink-0"
+        className={`relative shrink-0 self-start ${canView ? "cursor-pointer" : ""}`}
+        title={canView ? t("tapAvatarStatus") : undefined}
+        role={canView ? "button" : undefined}
+        tabIndex={canView ? 0 : undefined}
+        aria-expanded={canView ? isOpen : undefined}
+        onClick={canView ? handleTogglePin : undefined}
+        onKeyDown={canView ? (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            handleTogglePin();
+          }
+        } : undefined}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
       >
@@ -178,8 +184,9 @@ export const MessageBubble = memo(function MessageBubble({
           </div>
         )}
 
-        {isHovered && canView && (
+        {isOpen && canView && (
           <ResourceStatusTooltip
+            tooltipRef={tooltipRef}
             loading={loading}
             charData={charData}
             nickname={nickname}
@@ -189,9 +196,10 @@ export const MessageBubble = memo(function MessageBubble({
       </div>
 
       {/* Bubble */}
-      <div className={`flex flex-col max-w-[90%] sm:max-w-[85%] md:max-w-[80%] ${isOwn ? "items-end" : ""}`}>
-        <div className={`flex items-center gap-2 mb-0.5 ${isOwn ? "flex-row-reverse" : ""} relative`}>
+      <div className={`flex flex-col min-w-0 max-w-[90%] sm:max-w-[85%] md:max-w-[80%] ${isOwn ? "items-end" : ""}`}>
+        <div className={`flex flex-wrap max-w-full wrap-anywhere items-center gap-2 mb-0.5 ${isOwn ? "flex-row-reverse" : ""} relative`}>
           <span
+            ref={senderNameRef}
             className={`text-[13px] font-semibold text-text-muted inline-flex items-center gap-1 ${canOpenMenu ? "cursor-pointer hover:underline select-none" : ""}`}
             onClick={(e) => {
               if (canOpenMenu) {
@@ -250,12 +258,12 @@ export const MessageBubble = memo(function MessageBubble({
           )}
 
           {showMenu && senderId && (
-            <div
-              className={`absolute bg-surface border border-border rounded-lg shadow-xl py-1.5 min-w-[120px] z-30 animate-in fade-in zoom-in-95 ${
-                isOwn ? "right-0" : "left-0"
-              }`}
-              style={{ top: "100%" }}
-              onClick={(e) => e.stopPropagation()}
+            <ViewportPopover
+              anchorRef={senderNameRef}
+              align={isOwn ? "end" : "start"}
+              width={168}
+              onClose={() => setShowMenu(false)}
+              className="bg-surface theme-border rounded-theme shadow-xl py-1.5 overlay-pop"
             >
               {/* Same rule as the member list: the host, on someone else's message — bots included. */}
               {isHost && onViewCharacter && (
@@ -280,10 +288,10 @@ export const MessageBubble = memo(function MessageBubble({
                   <Icons.Lock className="w-3.5 h-3.5" /> {tRoom("btnDm")}
                 </button>
               )}
-            </div>
+            </ViewportPopover>
           )}
 
-          <span className="text-[11px] text-text-dim opacity-0 group-hover:opacity-100 transition">
+          <span className="text-[11px] text-text-dim msg-timestamp transition-opacity">
             {mounted ? formatTime(createdAt, t) : ""}
           </span>
         </div>
@@ -295,7 +303,7 @@ export const MessageBubble = memo(function MessageBubble({
         )}
 
         <div
-          className={`chat-bubble ${isOwn ? "chat-bubble-own" : "chat-bubble-other"} ${
+          className={`chat-bubble max-w-full ${isOwn ? "chat-bubble-own" : "chat-bubble-other"} ${
             isDice ? "chat-bubble-dice" : isPrivate ? "chat-bubble-private" : isSticker ? "chat-bubble-sticker" : isImage ? "chat-bubble-image" : "chat-bubble-text"
           } break-words transition-colors ${isSticker ? "" : "rounded-theme shadow-sm"} ${isSticker ? "p-0" : isImage ? "p-1" : "px-3 py-2"} ${
             isDice

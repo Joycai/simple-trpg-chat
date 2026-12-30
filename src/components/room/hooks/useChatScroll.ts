@@ -22,6 +22,7 @@ export function useChatScroll({
   setMessages,
   tabMessages,
   typingBots,
+  activeTab,
 }: {
   roomId: number;
   /** Number of messages the page rendered with. */
@@ -34,15 +35,19 @@ export function useChatScroll({
   /** The active tab's messages — a change re-scrolls to the bottom when stuck there. */
   tabMessages: Message[];
   typingBots: TypingBots;
+  activeTab?: "public" | number;
 }) {
   const [hasMore, setHasMore] = useState(initialCount >= INITIAL_PAGE);
   const [loadingMore, setLoadingMore] = useState(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
-
+  const [unreadBelowCount, setUnreadBelowCount] = useState(0);
+  const lastTailIdRef = useRef<number | null>(tabMessages.length > 0 ? tabMessages[tabMessages.length - 1].id : null);
+  const lastTabRef = useRef(activeTab);
   const scrollRef = useRef<HTMLDivElement>(null);
   const isAtBottomRef = useRef(true);
 
   const scrollToBottom = (smooth = true) => {
+    setUnreadBelowCount(0);
     if (scrollRef.current) {
       scrollRef.current.scrollTo({
         top: scrollRef.current.scrollHeight,
@@ -65,6 +70,7 @@ export function useChatScroll({
       const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < threshold;
       isAtBottomRef.current = atBottom;
       setShowScrollButton(!atBottom);
+      if (atBottom) setUnreadBelowCount(0);
 
       // Infinite scroll load more (R8) — read the live snapshot via ref so the
       // handler needn't list `messages` as a dep (which would recreate it on every message).
@@ -112,12 +118,25 @@ export function useChatScroll({
   }, [roomId, hasMore, loadingMore, messagesRef, seenIdsRef, setMessages]);
 
   useEffect(() => {
-    if (isAtBottomRef.current) {
-      requestAnimationFrame(() => {
-        scrollToBottom(false);
-      });
+    const previousTail = lastTailIdRef.current;
+    const tail = tabMessages.at(-1)?.id ?? null;
+    lastTailIdRef.current = tail;
+    if (activeTab !== lastTabRef.current) {
+      lastTabRef.current = activeTab;
+      setUnreadBelowCount(0);
+    } else if (isAtBottomRef.current) {
+      setUnreadBelowCount(0);
+      const frame = requestAnimationFrame(() => scrollToBottom(false));
+      return () => cancelAnimationFrame(frame);
+    } else if (tail !== previousTail) {
+      // Anchor to the previous tail, so prepending history never adds unread rows.
+      const idx = previousTail === null ? -1 : tabMessages.findIndex((row) => row.id === previousTail);
+      if (previousTail === null || (idx >= 0 && idx < tabMessages.length - 1)) {
+        const appended = tabMessages.length - 1 - idx;
+        setUnreadBelowCount((count) => count + appended);
+      }
     }
-  }, [tabMessages, typingBots]); // Re-scroll when switching tabs or typing state changes
+  }, [tabMessages, typingBots, activeTab]);
 
   // Cap the in-memory list: SSE only ever appends, so a multi-hour session
   // accumulates thousands of mounted ChatMessage trees. While the user sits at
@@ -132,5 +151,5 @@ export function useChatScroll({
     }
   }, [messagesLength, setMessages]);
 
-  return { scrollRef, handleScroll, showScrollButton, scrollToBottom };
+  return { scrollRef, handleScroll, showScrollButton, unreadBelowCount, scrollToBottom };
 }

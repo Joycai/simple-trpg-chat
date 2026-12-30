@@ -19,10 +19,11 @@
  * here only drive the list display and the roll-button preview.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icons } from "@/components/shared/icons";
 import { useRoomRule } from "@/components/shared/host-label";
+import { isImeComposing } from "@/lib/ui/ime";
 import { useOverlayTransition } from "@/lib/ui/useOverlayTransition";
 import { getMySkillsAction } from "@/app/actions/skills";
 import { getCharacterDataAction } from "@/app/actions/character";
@@ -98,12 +99,28 @@ function StepperRow({ label, value, min, max, display, onChange, decLabel, incLa
 }
 
 export function QuickCheckPanel({ roomId, onSubmit, onClose }: QuickCheckPanelProps) {
+  const tCommon = useTranslations("common");
   const t = useTranslations("quickCheck");
   const tChar = useTranslations("character");
   const rule = useRoomRule();
   const spec = rule.capabilities.quickCheckPanel;
 
   const { close, panelRef } = useOverlayTransition(onClose, "popover");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const setRoot = useCallback((el: HTMLDivElement | null) => {
+    rootRef.current = el;
+    panelRef(el);
+  }, [panelRef]);
+
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest("[data-composer-trigger]")) return;
+      if (rootRef.current && !rootRef.current.contains(target)) close();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [close]);
 
   const [loading, setLoading] = useState(true);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -182,7 +199,7 @@ export function QuickCheckPanel({ roomId, onSubmit, onClose }: QuickCheckPanelPr
   }, []);
 
   useEffect(() => {
-    searchRef.current?.focus();
+    if (window.matchMedia("(pointer: fine)").matches) searchRef.current?.focus();
   }, []);
 
   const filtered = useMemo(() => {
@@ -249,6 +266,7 @@ export function QuickCheckPanel({ roomId, onSubmit, onClose }: QuickCheckPanelPr
   };
 
   const handleSearchKeyDown = (e: React.KeyboardEvent) => {
+    if (isImeComposing(e)) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setCursor((c) => Math.min(c + 1, filtered.length - 1));
@@ -257,7 +275,6 @@ export function QuickCheckPanel({ roomId, onSubmit, onClose }: QuickCheckPanelPr
       setCursor((c) => Math.max(c - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (e.nativeEvent.isComposing) return;
       const hit = filtered[cursor];
       if (hit) selectEntry(hit);
     } else if (e.key === "Escape") {
@@ -295,21 +312,21 @@ export function QuickCheckPanel({ roomId, onSubmit, onClose }: QuickCheckPanelPr
 
   return (
     /* origin-bottom so the popover scales out of the input bar below it. */
-    <div ref={panelRef} className="bg-surface border border-border rounded-theme shadow-lg origin-bottom overflow-hidden">
+    <div ref={setRoot} className="bg-surface composer-popover theme-border border border-border rounded-theme shadow-lg origin-bottom max-h-[min(62dvh,520px)] flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex items-center gap-2.5 px-4 py-3 border-b border-border">
+      <div className="shrink-0 flex items-center gap-2.5 px-4 py-3 border-b border-border">
         <Icons.Target className="w-4 h-4 text-accent shrink-0" />
         <h4 className="font-bold text-sm text-text">{t("title")}</h4>
         <button
           onClick={close}
-          className="ml-auto text-text-muted hover:text-text transition cursor-pointer"
-          aria-label={t("title")}
+          className="ml-auto shrink-0 w-8 h-8 flex items-center justify-center rounded-theme hover:bg-surface-alt text-text-muted hover:text-text transition cursor-pointer"
+          aria-label={tCommon("close")}
         >
           <Icons.X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="p-4 flex flex-col gap-3">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 flex flex-col gap-3">
         {/* Search + pickable stat lists (select-style rules) */}
         {showList && (
           <>
@@ -321,14 +338,14 @@ export function QuickCheckPanel({ roomId, onSubmit, onClose }: QuickCheckPanelPr
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
                 placeholder={t("searchPlaceholder")}
-                className="w-full bg-input-bg border border-input-border rounded-theme pl-9 pr-16 py-2 text-sm text-text outline-none focus:ring-1 focus:ring-accent"
+                className="w-full bg-input-bg border border-input-border rounded-theme pl-9 pr-16 py-2 text-base sm:text-sm text-text outline-none focus:ring-1 focus:ring-accent"
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-text-dim border border-border rounded px-1.5 py-0.5 select-none pointer-events-none">
                 {t("selectHint")}
               </span>
             </div>
 
-            <div className="flex flex-col gap-3 max-h-[38vh] overflow-y-auto pr-1">
+            <div className="flex flex-col gap-3 shrink-0 max-h-[34dvh] overscroll-contain overflow-y-auto pr-1">
               {loading ? (
                 <div className="flex items-center justify-center gap-2 py-6 text-text-muted text-xs">
                   <Icons.Loader2 className="w-4 h-4 animate-spin" />
@@ -415,16 +432,16 @@ export function QuickCheckPanel({ roomId, onSubmit, onClose }: QuickCheckPanelPr
               value={freeName}
               onChange={(e) => setFreeName(e.target.value.slice(0, 50))}
               placeholder={t("namePlaceholder")}
-              className="flex-1 min-w-0 bg-transparent text-sm text-text outline-none text-right"
+              className="flex-1 min-w-0 bg-transparent text-base sm:text-sm text-text outline-none text-right"
             />
           </div>
         )}
 
         {/* Dice extras — every field is spec-gated */}
         {spec.bonusPenaltyDice && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-text-muted">{t("bpLabel")}</span>
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex flex-wrap items-center gap-1">
               {Array.from({ length: spec.bonusPenaltyDice.max * 2 + 1 }, (_, i) => i - spec.bonusPenaltyDice!.max).map((n) => (
                 <button
                   key={n}
@@ -512,43 +529,43 @@ export function QuickCheckPanel({ roomId, onSubmit, onClose }: QuickCheckPanelPr
               onChange={(e) => setDcText(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
               inputMode="numeric"
               placeholder={t("dcPlaceholder")}
-              className="flex-1 min-w-0 bg-transparent text-sm text-text outline-none text-right font-theme-mono"
+              className="flex-1 min-w-0 bg-transparent text-base sm:text-sm text-text outline-none text-right font-theme-mono"
             />
           </div>
         )}
+      </div>
 
-        {/* Footer: 暗骰 toggle + roll button with live command preview */}
-        <div className="flex items-center gap-2">
-          {spec.hiddenToggle && (
-            <button
-              onClick={() => setHidden((h) => !h)}
-              aria-pressed={hidden}
-              title={t("hiddenHint")}
-              className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-theme border text-xs transition cursor-pointer shrink-0 ${
-                hidden
-                  ? "bg-private-bg text-accent border-private-border"
-                  : "bg-surface-alt text-text-muted border-transparent hover:text-text"
-              }`}
-            >
-              <Icons.EyeOff className="w-4 h-4" />
-              {t("hidden")}
-            </button>
-          )}
+      {/* Footer: 暗骰 toggle + roll button with live command preview */}
+      <div className="shrink-0 border-t border-border bg-surface px-4 py-3 flex items-center gap-2">
+        {spec.hiddenToggle && (
           <button
-            onClick={handleRoll}
-            disabled={!built}
-            className="flex-1 min-w-0 bg-accent hover:bg-accent-hover text-accent-foreground font-bold py-2.5 px-4 rounded-theme transition flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            onClick={() => setHidden((h) => !h)}
+            aria-pressed={hidden}
+            title={t("hiddenHint")}
+            className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-theme border text-xs transition cursor-pointer shrink-0 ${
+              hidden
+                ? "bg-private-bg text-accent border-private-border"
+                : "bg-surface-alt text-text-muted border-transparent hover:text-text"
+            }`}
           >
-            <Icons.Dices className="w-4 h-4 shrink-0" />
-            <span className="truncate">
-              {built
-                ? input.name
-                  ? t("rollNamed", { name: input.name, preview: built.preview })
-                  : t("rollPreview", { preview: built.preview })
-                : t("selectFirst")}
-            </span>
+            <Icons.EyeOff className="w-4 h-4" />
+            {t("hidden")}
           </button>
-        </div>
+        )}
+        <button
+          onClick={handleRoll}
+          disabled={!built}
+          className="flex-1 min-w-0 bg-accent hover:bg-accent-hover text-accent-foreground font-bold py-2.5 px-4 rounded-theme transition flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        >
+          <Icons.Dices className="w-4 h-4 shrink-0" />
+          <span className="truncate">
+            {built
+              ? input.name
+                ? t("rollNamed", { name: input.name, preview: built.preview })
+                : t("rollPreview", { preview: built.preview })
+              : t("selectFirst")}
+          </span>
+        </button>
       </div>
     </div>
   );

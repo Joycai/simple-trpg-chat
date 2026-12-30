@@ -48,8 +48,8 @@ export function DiceResultDisplay({
     const insanityLabel = t("scWarningInsanityShort");
     const insanity = deduction >= 5;
     return (
-      <div className="sc-card bg-dice-card-bg border border-dice-card-border rounded-theme overflow-hidden min-w-[280px]">
-        <div className="sc-card-header flex items-center gap-2.5 px-3 py-2 border-b border-border">
+      <div className="sc-card bg-dice-card-bg border border-dice-card-border rounded-theme overflow-hidden min-w-0 w-full sm:min-w-[280px]">
+        <div className="sc-card-header flex flex-wrap items-center gap-2.5 px-3 py-2 border-b border-border">
           <span className="dice-icon inline-flex items-center justify-center w-7 h-7 rounded-theme bg-danger/10 text-danger border border-danger/30 shrink-0">
             <Icons.Droplet className="w-4 h-4" />
           </span>

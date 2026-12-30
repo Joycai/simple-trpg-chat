@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { Icons } from "@/components/shared/icons";
-import { useOverlayTransition } from "@/lib/ui/useOverlayTransition";
+import { OverlayShell } from "@/components/shared/OverlayShell";
 import { composeTimelineLabel, type TimelineDividerData } from "@/lib/messaging/timeline-payload";
 import { useHostLabel } from "@/components/shared/host-label";
 
@@ -62,14 +62,11 @@ export function TimelineDivider({ data, fallback, isHost, onWithdraw }: Props) {
         </button>
       )}
 
-      {confirming && (
+      {confirming && onWithdraw && (
         <WithdrawConfirm
           label={label}
           onCancel={() => setConfirming(false)}
-          onConfirm={async () => {
-            await onWithdraw?.();
-            setConfirming(false);
-          }}
+          onConfirm={onWithdraw}
         />
       )}
     </div>
@@ -87,55 +84,60 @@ function WithdrawConfirm({
 }) {
   const t = useTranslations("timeline");
   const hostLabel = useHostLabel();
-  const { close, panelRef, backdropRef, panelClass } = useOverlayTransition(onCancel);
   const [busy, setBusy] = useState(false);
 
-  const handleConfirm = async () => {
+  const handleConfirm = async (close: () => void) => {
     setBusy(true);
     try {
       await onConfirm();
-    } finally {
-      // Parent unmounts this on success; guard against setState-after-unmount noise.
+      close();
+    } catch (error) {
       setBusy(false);
+      throw error;
     }
   };
 
   return (
-    <div ref={backdropRef} className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4" onClick={close}>
-      <div
-        ref={panelRef} className={`bg-surface theme-border rounded-theme shadow-2xl p-4 sm:p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain w-full max-w-sm ${panelClass}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-3 mb-3">
-          <span className="flex items-center justify-center w-10 h-10 rounded-theme bg-danger/10 text-danger shrink-0">
-            <Icons.Undo2 className="w-5 h-5" />
-          </span>
-          <h3 className="font-bold text-lg text-text font-theme-display">{t("withdrawTitle")}</h3>
-        </div>
-        <p className="text-sm text-text-muted leading-relaxed mb-5">
-          {t("withdrawBefore")}
-          <span className="font-bold text-text">「{label}」</span>
-          {t("withdrawMiddle")}
-          <span className="font-bold text-danger">{t("withdrawIrreversible")}</span>
-          {t("withdrawAfter", { host: hostLabel })}
-        </p>
-        <div className="flex gap-3">
-          <button
-            onClick={close}
-            disabled={busy}
-            className="px-5 py-2.5 rounded-theme font-bold text-sm text-text-muted border border-border hover:bg-surface-alt transition cursor-pointer disabled:opacity-50"
-          >
-            {t("cancel")}
-          </button>
-          <button
-            onClick={handleConfirm}
-            disabled={busy}
-            className="flex-1 py-2.5 rounded-theme font-bold text-sm bg-gradient-to-b from-danger to-danger/80 text-white shadow-[0_0_18px_rgb(var(--theme-danger)/0.4)] transition hover:brightness-110 cursor-pointer disabled:opacity-50"
-          >
-            {t("confirmWithdraw")}
-          </button>
-        </div>
-      </div>
-    </div>
+    <OverlayShell
+      portal
+      ariaLabel={t("withdrawTitle")}
+      onClose={onCancel}
+      closeOnBackdrop={!busy}
+      panelClassName="bg-surface theme-border rounded-theme shadow-2xl p-4 sm:p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain w-full max-w-sm"
+    >
+      {(close) => (
+        <>
+          <div className="flex items-center gap-3 mb-3">
+            <span className="flex items-center justify-center w-10 h-10 rounded-theme bg-danger/10 text-danger shrink-0">
+              <Icons.Undo2 className="w-5 h-5" />
+            </span>
+            <h3 className="font-bold text-lg text-text font-theme-display">{t("withdrawTitle")}</h3>
+          </div>
+          <p className="text-sm text-text-muted leading-relaxed mb-5">
+            {t("withdrawBefore")}
+            <span className="font-bold text-text">「{label}」</span>
+            {t("withdrawMiddle")}
+            <span className="font-bold text-danger">{t("withdrawIrreversible")}</span>
+            {t("withdrawAfter", { host: hostLabel })}
+          </p>
+          <div className="flex gap-3">
+            <button
+              onClick={close}
+              disabled={busy}
+              className="px-5 py-2.5 rounded-theme font-bold text-sm text-text-muted border border-border hover:bg-surface-alt transition cursor-pointer disabled:opacity-50"
+            >
+              {t("cancel")}
+            </button>
+            <button
+              onClick={() => handleConfirm(close)}
+              disabled={busy}
+              className="flex-1 py-2.5 rounded-theme font-bold text-sm bg-gradient-to-b from-danger to-danger/80 text-danger-foreground shadow-[0_0_18px_rgb(var(--theme-danger)/0.4)] transition hover:brightness-110 cursor-pointer disabled:opacity-50"
+            >
+              {t("confirmWithdraw")}
+            </button>
+          </div>
+        </>
+      )}
+    </OverlayShell>
   );
 }

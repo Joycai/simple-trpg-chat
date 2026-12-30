@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icons } from "@/components/shared/icons";
 import { parseLeadingDice } from "@/lib/commands/roll-command";
@@ -28,6 +28,7 @@ interface DiceRollerProps {
 }
 
 export function DiceRoller({ onRoll, onClose, defaultExpression, lastExpression }: DiceRollerProps) {
+  const tCommon = useTranslations("common");
   const t = useTranslations("dice");
 
   // Seeded once: the panel is conditionally rendered, so it remounts per open.
@@ -39,11 +40,29 @@ export function DiceRoller({ onRoll, onClose, defaultExpression, lastExpression 
   const [hidden, setHidden] = useState(false);
 
   const { close, panelRef } = useOverlayTransition(onClose, "popover");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const setRoot = useCallback((el: HTMLDivElement | null) => {
+    rootRef.current = el;
+    panelRef(el);
+  }, [panelRef]);
+
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest("[data-composer-trigger]")) return;
+      if (rootRef.current && !rootRef.current.contains(target)) close();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [close]);
 
   // Long-press on a die adds five at once. The timer firing is also what marks
   // the gesture as "handled", so the click that follows the release is ignored.
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heldRef = useRef(false);
+  useEffect(() => () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+  }, []);
   // Which face is mid-hold, so its `.dice-hold-fill` can sweep. State rather
   // than a ref: this has to drive a render. Cleared the instant the timer
   // fires, so the fill retracts as the five dice land — the completed sweep
@@ -92,9 +111,9 @@ export function DiceRoller({ onRoll, onClose, defaultExpression, lastExpression 
 
   return (
     /* origin-bottom so the popover scales out of the input bar below it. */
-    <div ref={panelRef} className="bg-surface border border-border rounded-theme shadow-lg origin-bottom overflow-hidden">
+    <div ref={setRoot} className="bg-surface composer-popover theme-border border border-border rounded-theme shadow-lg origin-bottom max-h-[min(62dvh,520px)] flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex items-center gap-2.5 px-4 py-3 border-b border-border">
+      <div className="shrink-0 flex items-center gap-2.5 px-4 py-3 border-b border-border">
         <Icons.Dices className="w-4 h-4 text-accent shrink-0" />
         <h4 className="font-bold text-sm text-text">{t("title")}</h4>
         <span className="text-[10px] px-2 py-0.5 rounded-full border border-border text-text-muted">
@@ -102,14 +121,14 @@ export function DiceRoller({ onRoll, onClose, defaultExpression, lastExpression 
         </span>
         <button
           onClick={close}
-          className="ml-auto text-text-muted hover:text-text transition cursor-pointer"
-          aria-label={t("title")}
+          className="ml-auto shrink-0 w-8 h-8 flex items-center justify-center rounded-theme hover:bg-surface-alt text-text-muted hover:text-text transition cursor-pointer"
+          aria-label={tCommon("close")}
         >
           <Icons.X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="flex flex-col sm:flex-row">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col sm:flex-row">
         {/* ---- Left: dice pad + presets ---- */}
         <div className="sm:w-[15.5rem] shrink-0 p-4 border-b sm:border-b-0 sm:border-r border-border flex flex-col gap-3">
           <div className="flex items-baseline gap-2">
@@ -128,6 +147,7 @@ export function DiceRoller({ onRoll, onClose, defaultExpression, lastExpression 
                   onPointerDown={() => startHold(faces)}
                   onPointerUp={() => endHold(faces)}
                   onPointerLeave={cancelHold}
+                  onPointerCancel={cancelHold}
                   onContextMenu={(e) => e.preventDefault()}
                   className={`relative py-2.5 rounded-theme border text-sm font-bold font-theme-mono transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96] cursor-pointer select-none ${
                     n > 0
@@ -251,42 +271,44 @@ export function DiceRoller({ onRoll, onClose, defaultExpression, lastExpression 
               </button>
             </div>
           </div>
+        </div>
+      </div>
 
-          {/* Live expression — exactly the string handed to `.r`. */}
-          <div className="flex items-baseline gap-2 rounded-theme bg-surface-alt px-3 py-2">
-            <span className="font-bold font-theme-mono text-text truncate">
-              {expression || "—"}
+      <div className="shrink-0 border-t border-border bg-surface px-4 py-3 flex flex-col gap-2">
+        {/* Live expression — exactly the string handed to `.r`. */}
+        <div className="flex items-baseline gap-2 rounded-theme bg-surface-alt px-3 py-2">
+          <span className="font-bold font-theme-mono text-text truncate">
+            {expression || "—"}
+          </span>
+          {canRoll && (
+            <span className="ml-auto text-[11px] text-text-dim shrink-0">
+              {t("range")} <span className="font-theme-mono">{range[0]}–{range[1]}</span>
             </span>
-            {canRoll && (
-              <span className="ml-auto text-[11px] text-text-dim shrink-0">
-                {t("range")} <span className="font-theme-mono">{range[0]}–{range[1]}</span>
-              </span>
-            )}
-          </div>
+          )}
+        </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setHidden((h) => !h)}
-              aria-pressed={hidden}
-              title={t("privateHint")}
-              className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-theme border text-xs transition cursor-pointer shrink-0 ${
-                hidden
-                  ? "bg-private-bg text-accent border-private-border"
-                  : "bg-surface-alt text-text-muted border-transparent hover:text-text"
-              }`}
-            >
-              <Icons.EyeOff className="w-4 h-4" />
-              {t("private")}
-            </button>
-            <button
-              onClick={handleRoll}
-              disabled={!canRoll}
-              className="flex-1 min-w-0 bg-accent hover:bg-accent-hover text-accent-foreground font-bold py-2.5 px-4 rounded-theme transition flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <Icons.Dices className="w-4 h-4 shrink-0" />
-              <span className="truncate">{t("rollN", { count: total })}</span>
-            </button>
-          </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setHidden((h) => !h)}
+            aria-pressed={hidden}
+            title={t("privateHint")}
+            className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-theme border text-xs transition cursor-pointer shrink-0 ${
+              hidden
+                ? "bg-private-bg text-accent border-private-border"
+                : "bg-surface-alt text-text-muted border-transparent hover:text-text"
+            }`}
+          >
+            <Icons.EyeOff className="w-4 h-4" />
+            {t("private")}
+          </button>
+          <button
+            onClick={handleRoll}
+            disabled={!canRoll}
+            className="flex-1 min-w-0 bg-accent hover:bg-accent-hover text-accent-foreground font-bold py-2.5 px-4 rounded-theme transition flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          >
+            <Icons.Dices className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t("rollN", { count: total })}</span>
+          </button>
         </div>
       </div>
     </div>
