@@ -26,6 +26,8 @@
   --theme-accent-foreground: 247 240 245;
   --theme-danger: 220 70 70;
   --theme-success: 22 158 110;
+  --theme-danger-foreground: 6 12 16;
+  --theme-success-foreground: 6 12 16;
   --theme-warning: 217 145 32;      /* amber, deepened for light surfaces */
   --theme-ai: 124 92 224;           /* violet hologram, deepened */
   --theme-ai-hover: 106 76 200;

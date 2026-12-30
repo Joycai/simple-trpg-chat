@@ -166,7 +166,7 @@ export function ImagePreview({ src, alt, onClose }: ImagePreviewProps) {
   };
 
   const btn =
-    "w-9 h-9 flex items-center justify-center rounded-full text-on-scrim/90 hover:bg-on-scrim/15 transition disabled:opacity-30 disabled:hover:bg-transparent";
+    "w-9 h-9 shrink-0 flex items-center justify-center rounded-full text-on-scrim/90 hover:bg-on-scrim/15 transition disabled:opacity-30 disabled:hover:bg-transparent";
 
   return createPortal(
     <div
@@ -179,41 +179,43 @@ export function ImagePreview({ src, alt, onClose }: ImagePreviewProps) {
       onPointerUp={onPointerUp}
       onPointerLeave={onPointerUp}
     >
-      {/* Toolbar */}
-      <div
-        className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5 bg-scrim/50 border border-on-scrim/15 rounded-full px-2 py-1 backdrop-blur"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button className={btn} onClick={() => zoomBy(1 / ZOOM_STEP)} disabled={view.scale <= MIN_SCALE} title={t("zoomOut")} aria-label={t("zoomOut")}>
-          <ZoomOut className="w-5 h-5" />
-        </button>
-        <span className="text-on-scrim/90 text-xs font-mono w-12 text-center select-none">
-          {Math.round(view.scale * 100)}%
-        </span>
-        <button className={btn} onClick={() => zoomBy(ZOOM_STEP)} disabled={view.scale >= MAX_SCALE} title={t("zoomIn")} aria-label={t("zoomIn")}>
-          <ZoomIn className="w-5 h-5" />
-        </button>
-        <button className={btn} onClick={reset} title={t("resetZoom")} aria-label={t("resetZoom")}>
-          <RotateCcw className="w-[18px] h-[18px]" />
-        </button>
-        <div className="w-px h-5 bg-on-scrim/15 mx-1" />
-        <button className={btn} onClick={toggleFullscreen} title={isFullscreen ? t("exitFullscreen") : t("fullscreen")} aria-label={isFullscreen ? t("exitFullscreen") : t("fullscreen")}>
-          {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
-        </button>
-        <button className={btn} onClick={handleDownload} title={t("download")} aria-label={t("download")}>
-          <Download className="w-5 h-5" />
+      <div className="absolute top-0 inset-x-0 z-10 flex items-center justify-between gap-2 pt-[max(0.75rem,env(safe-area-inset-top))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:justify-center pointer-events-none">
+        {/* Toolbar */}
+        <div
+          className="pointer-events-auto flex items-center gap-0.5 min-w-0 max-w-full overflow-x-auto no-scrollbar bg-scrim/50 border border-on-scrim/15 rounded-full px-2 py-1 backdrop-blur"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button className={btn} onClick={() => zoomBy(1 / ZOOM_STEP)} disabled={view.scale <= MIN_SCALE} title={t("zoomOut")} aria-label={t("zoomOut")}>
+            <ZoomOut className="w-5 h-5" />
+          </button>
+          <span className="text-on-scrim/90 text-xs font-mono w-12 text-center select-none">
+            {Math.round(view.scale * 100)}%
+          </span>
+          <button className={btn} onClick={() => zoomBy(ZOOM_STEP)} disabled={view.scale >= MAX_SCALE} title={t("zoomIn")} aria-label={t("zoomIn")}>
+            <ZoomIn className="w-5 h-5" />
+          </button>
+          <button className={btn} onClick={reset} title={t("resetZoom")} aria-label={t("resetZoom")}>
+            <RotateCcw className="w-[18px] h-[18px]" />
+          </button>
+          <div className="w-px h-5 bg-on-scrim/15 mx-1" />
+          <button className={btn} onClick={toggleFullscreen} title={isFullscreen ? t("exitFullscreen") : t("fullscreen")} aria-label={isFullscreen ? t("exitFullscreen") : t("fullscreen")}>
+            {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+          </button>
+          <button className={btn} onClick={handleDownload} title={t("download")} aria-label={t("download")}>
+            <Download className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Close */}
+        <button
+          onClick={handleClose}
+          title={t("closePreview")}
+          aria-label={t("closePreview")}
+          className="pointer-events-auto shrink-0 sm:absolute sm:right-[max(0.75rem,env(safe-area-inset-right))] sm:top-[max(0.75rem,env(safe-area-inset-top))] w-10 h-10 rounded-full bg-on-scrim/10 hover:bg-on-scrim/20 text-on-scrim flex items-center justify-center transition cursor-pointer"
+        >
+          <X className="w-5 h-5" />
         </button>
       </div>
-
-      {/* Close */}
-      <button
-        onClick={handleClose}
-        title={t("closePreview")}
-        aria-label={t("closePreview")}
-        className="absolute top-3 right-3 z-10 w-10 h-10 rounded-full bg-on-scrim/10 hover:bg-on-scrim/20 text-on-scrim flex items-center justify-center transition"
-      >
-        <X className="w-5 h-5" />
-      </button>
 
       {/* Zoomable/pannable preview driven by custom transform + pointer handlers on a
           user-supplied URL — next/image would fight the manual layout and can't optimize
@@ -231,7 +233,7 @@ export function ImagePreview({ src, alt, onClose }: ImagePreviewProps) {
           cursor: view.scale > 1 ? (dragging ? "grabbing" : "grab") : "zoom-in",
           transition: dragging ? "none" : "transform 120ms ease-out",
         }}
-        className="max-w-[92vw] max-h-[92vh] object-contain rounded-theme shadow-2xl select-none"
+        className="max-w-[92vw] max-h-[92dvh] object-contain rounded-theme shadow-2xl select-none"
       />
     </div>,
     document.body

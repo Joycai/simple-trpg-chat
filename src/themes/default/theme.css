@@ -65,6 +65,12 @@
   --theme-sidebar-border: #cbd5e1;
 }
 
+:root:not([data-theme]),
+[data-theme="default"] {
+  --theme-danger-foreground: 12 18 32;
+  --theme-success-foreground: 12 18 32;
+}
+
 /* ============ DARK ============ */
 [data-theme="default"][data-mode="dark"] {
   --theme-bg: 15 23 42;            /* slate-900 */

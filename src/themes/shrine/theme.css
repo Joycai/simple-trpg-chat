@@ -278,6 +278,8 @@
   --theme-accent-foreground: 30 24 8;
   --theme-danger: 214 96 74;          /* #d6604a */
   --theme-success: 94 165 97;         /* #5ea561 */
+  --theme-danger-foreground: 26 18 11;
+  --theme-success-foreground: 26 18 11;
   --theme-ai: 128 137 196;            /* #8089c4 藏青 */
   --theme-ai-hover: 142 156 208;
   --theme-ai-foreground: 20 24 46;

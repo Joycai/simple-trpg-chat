@@ -53,7 +53,7 @@ export function ConfirmDialog({
       : "bg-primary/12 text-primary border-primary/30";
   const action =
     tone === "danger"
-      ? "bg-danger text-white hover:opacity-90"
+      ? "bg-danger text-danger-foreground hover:opacity-90"
       : "bg-primary text-primary-foreground hover:bg-primary-hover";
 
   return (

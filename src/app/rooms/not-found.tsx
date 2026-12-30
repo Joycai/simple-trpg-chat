@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 export default async function RoomNotFound() {
   const t = await getTranslations("room");
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-bg">
+    <div className="flex flex-col items-center justify-center min-h-dvh gap-4 bg-bg">
       <h1 className="text-2xl font-bold text-text-muted">{t("notFound")}</h1>
       <Link href="/" className="text-primary hover:underline">
         {t("backToLobby")}

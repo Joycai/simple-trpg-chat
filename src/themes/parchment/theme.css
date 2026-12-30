@@ -3,6 +3,10 @@
    LIGHT = 次形态：日光米黄羊皮 (#e6d3a5)，墨褐 (#8c5a23)，朱砂红 (#9a2818)。 */
 
 /* ============ DARK (baseline) — 烛光下的深色羊皮 ============ */
+[data-theme="parchment"]:not([data-mode="light"]) {
+  --theme-success-foreground: 26 19 11;
+}
+
 [data-theme="parchment"] {
   --theme-bg: 26 19 11;              /* dark leather */
   /* Room background scrim — tints host-uploaded images into this palette

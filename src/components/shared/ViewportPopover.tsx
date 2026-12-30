@@ -10,14 +10,17 @@ interface Props {
   children: ReactNode;
   className?: string;
   width?: number;
+  align?: "end" | "start" | "center";
   onClick?: MouseEventHandler<HTMLDivElement>;
 }
 
 /** Portaling avoids clipping by frosted headers; clamp both axes after wrapping,
  * rotation, scrolling, and visual-viewport changes (including a soft keyboard). */
-export function ViewportPopover({ anchorRef, onClose, children, className = "", width = 288, onClick }: Props) {
+export function ViewportPopover({
+  anchorRef, onClose, children, className = "", width = 288, align = "end", onClick,
+}: Props) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: 0, top: 0, width, maxHeight: 0 });
+  const [position, setPosition] = useState({ left: 0, top: 0, width, maxHeight: 0, flip: false });
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -25,22 +28,30 @@ export function ViewportPopover({ anchorRef, onClose, children, className = "", 
       const menu = menuRef.current;
       if (!anchor || !menu) return;
       const viewport = window.visualViewport;
-      const left = (viewport?.offsetLeft ?? 0) + 8;
-      const top = (viewport?.offsetTop ?? 0) + 8;
-      const right = left + (viewport?.width ?? window.innerWidth) - 16;
-      const bottom = top + (viewport?.height ?? window.innerHeight) - 16;
+      const styles = getComputedStyle(menu);
+      const inset = (side: string) => Math.max(8, parseFloat(styles.getPropertyValue(`--safe-${side}`)) || 0);
+      const x = viewport?.offsetLeft ?? 0;
+      const y = viewport?.offsetTop ?? 0;
+      const left = x + inset("left");
+      const top = y + inset("top");
+      const right = x + (viewport?.width ?? window.innerWidth) - inset("right");
+      const bottom = y + (viewport?.height ?? window.innerHeight) - inset("bottom");
       const rect = anchor.getBoundingClientRect();
-      const menuWidth = Math.min(width, right - left);
+      const menuWidth = Math.max(0, Math.min(width, right - left));
+      const targetLeft = align === "start" ? rect.left
+        : align === "center" ? rect.left + rect.width / 2 - menuWidth / 2
+        : rect.right - menuWidth;
       const below = Math.max(0, bottom - rect.bottom - 4);
       const above = Math.max(0, rect.top - top - 4);
       const flip = below < menu.scrollHeight && above > below;
-      const maxHeight = Math.min(bottom - top, flip ? above : below);
+      const maxHeight = Math.max(0, Math.min(bottom - top, flip ? above : below));
       const height = Math.min(menu.scrollHeight, maxHeight);
       const next = {
-        left: Math.max(left, Math.min(rect.right - menuWidth, right - menuWidth)),
+        left: Math.max(left, Math.min(targetLeft, right - menuWidth)),
         top: Math.max(top, Math.min(flip ? rect.top - height - 4 : rect.bottom + 4, bottom - height)),
         width: menuWidth,
         maxHeight,
+        flip,
       };
       setPosition((prev) => Object.keys(next).every((key) => prev[key as keyof typeof next] === next[key as keyof typeof next]) ? prev : next);
     };
@@ -65,12 +76,23 @@ export function ViewportPopover({ anchorRef, onClose, children, className = "", 
       window.visualViewport?.removeEventListener("scroll", measure);
       document.removeEventListener("pointerdown", outside);
     };
-  }, [anchorRef, width, onClose]);
+  }, [anchorRef, width, align, onClose]);
 
   useEscapeToClose(onClose);
 
+  const { flip, ...bounds } = position;
+  const style = {
+    ...bounds,
+    "--safe-left": "env(safe-area-inset-left, 0px)",
+    "--safe-top": "env(safe-area-inset-top, 0px)",
+    "--safe-right": "env(safe-area-inset-right, 0px)",
+    "--safe-bottom": "env(safe-area-inset-bottom, 0px)",
+    "--overlay-pop-origin": `${flip ? "bottom" : "top"} ${align === "start" ? "left" : align === "center" ? "center" : "right"}`,
+    "--overlay-pop-y": flip ? "6px" : "-6px",
+  };
+
   return createPortal(
-    <div ref={menuRef} data-viewport-popover style={position} onClick={onClick}
+    <div ref={menuRef} data-viewport-popover style={style} onClick={onClick}
       className={`fixed z-40 overflow-y-auto overscroll-contain ${className}`}>
       {children}
     </div>,

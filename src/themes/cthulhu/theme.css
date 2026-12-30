@@ -5,6 +5,11 @@
    · LIGHT = 次形态：褪色日光 · 旧档案泛黄信纸 (#d5cdb3)，墨色字与同色相功能色。 */
 
 /* ============ DARK (baseline) — Innsmouth fog-port abyssal locker ============ */
+[data-theme="cthulhu"]:not([data-mode="light"]) {
+  --theme-danger-foreground: 2 5 6;
+  --theme-success-foreground: 10 19 22;
+}
+
 [data-theme="cthulhu"] {
   --theme-bg: 10 19 22;             /* 深渊黑绿 deepest abyss */
   /* Room background scrim — tints host-uploaded images into this palette

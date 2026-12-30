@@ -22,6 +22,13 @@
   .timeline-withdraw { position: absolute; right: 0.25rem; top: 0.25rem; }
 }
 
+.msg-timestamp { opacity: 0.65; }
+@media (hover: hover) and (pointer: fine) {
+  .msg-timestamp { opacity: 0; }
+  .group:hover .msg-timestamp,
+  .group:focus-within .msg-timestamp { opacity: 1; }
+}
+
 /* ============================================================
    Theme-Specific Component Styles
    ============================================================ */
@@ -53,6 +60,8 @@
   --color-danger: rgb(var(--theme-danger));
   --color-success: rgb(var(--theme-success));
   --color-warning: rgb(var(--theme-warning, 245 158 11));
+  --color-danger-foreground: rgb(var(--theme-danger-foreground, 255 255 255));
+  --color-success-foreground: rgb(var(--theme-success-foreground, 255 255 255));
   /* Modal/drawer backdrops and the chrome drawn over images (preview toolbar,
      thumbnail badges). Deliberately separate from the room-background scrim
      (--theme-bg-scrim*): different job, so a theme can tint one without the
@@ -104,6 +113,13 @@ body {
   [role="button"] {
     -webkit-user-select: none;
     user-select: none;
+  }
+}
+
+/* Prevent focus zoom on small touch inputs without shrinking larger type. */
+@media (pointer: coarse) {
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select):is(.text-xs, .text-sm, .text-\[15px\]) {
+    font-size: 1rem;
   }
 }
 
