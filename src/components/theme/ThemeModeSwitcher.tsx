@@ -26,7 +26,7 @@ export function ThemeModeSwitcher() {
       aria-label={t("label")}
       title={`${t(mode)} · ${t("switch")}`}
       onClick={() => setMode(nextMode)}
-      className="flex items-center justify-center w-9 h-9 rounded-theme border border-border bg-surface-alt text-text-muted hover:text-text hover:bg-surface transition-colors cursor-pointer"
+      className="flex items-center justify-center min-w-[40px] min-h-[40px] sm:min-w-9 sm:min-h-9 rounded-theme border border-border bg-surface-alt text-text-muted hover:text-text hover:bg-surface transition-[color,background-color,border-color,transform] active:scale-[0.97] cursor-pointer"
     >
       <Icon className="w-4 h-4" />
       <span className="sr-only">{t(mode)}</span>

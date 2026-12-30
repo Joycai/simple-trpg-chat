@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { Shield, History, X, Bot, BarChart3, Coins, Ticket } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { setUserLocale } from "@/app/actions/locale";
@@ -24,6 +25,8 @@ interface UserSettingsPanelProps {
 type Tab = "security" | "history" | "ai" | "ai-usage" | "ai-points" | "invites";
 
 export function UserSettingsPanel({ userName, userRole, onClose }: UserSettingsPanelProps) {
+  const router = useRouter();
+  const tc = useTranslations("common");
   const ts = useTranslations("userSettings");
   const locale = useLocale();
 
@@ -31,7 +34,7 @@ export function UserSettingsPanel({ userName, userRole, onClose }: UserSettingsP
 
   const handleLocaleChange = async (newLocale: string) => {
     await setUserLocale(newLocale as "zh" | "en");
-    window.location.reload();
+    router.refresh();
   };
 
   const localeItems: BadgeDropdownItem[] = [
@@ -50,14 +53,19 @@ export function UserSettingsPanel({ userName, userRole, onClose }: UserSettingsP
   return createPortal(
     <OverlayShell
       onClose={onClose}
-      panelClassName="bg-surface border border-border rounded-theme theme-border shadow-2xl w-full max-w-md md:max-w-4xl mx-4 h-[85vh] md:h-[620px] max-h-[90vh] overflow-hidden flex flex-col"
+      panelClassName="bg-surface border border-border rounded-theme theme-border shadow-2xl w-full max-w-md md:max-w-4xl mx-4 h-[85dvh] md:h-[620px] max-h-[90dvh] overflow-hidden flex flex-col"
     >
       {(close) => (
         <>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
           <h3 className="font-bold text-text text-xl">{ts("title")}</h3>
-          <button onClick={close} className="text-text-muted hover:text-text p-1 hover:bg-surface-alt rounded-theme transition cursor-pointer">
+          <button
+            type="button"
+            aria-label={tc("close")}
+            onClick={close}
+            className="min-w-[40px] min-h-[40px] grid place-items-center text-text-muted hover:text-text hover:bg-surface-alt rounded-theme transition-[color,background-color,transform] active:scale-[0.97] cursor-pointer"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -122,7 +130,7 @@ export function UserSettingsPanel({ userName, userRole, onClose }: UserSettingsP
           {/* Content pane — replays the fade-rise on tab change. The pane is
               the scroll container itself (as in RoomSettings), so switching
               tabs also lands you at the top of the new one. */}
-          <PaneTransition paneKey={tab} className="flex-1 overflow-y-auto p-5 md:p-6 bg-surface">
+          <PaneTransition paneKey={tab} className="flex-1 overflow-y-auto overscroll-contain p-5 md:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:pb-6 bg-surface">
             {tab === "security" && <SecurityTab />}
             {tab === "history" && <LoginHistoryTab />}
             {tab === "ai" && <AiProvidersTab userRole={userRole} />}
