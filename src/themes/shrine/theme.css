@@ -486,6 +486,25 @@
   0%,100% { opacity:.9 } 38% { opacity:1 } 54% { opacity:.84 } 72% { opacity:.97 }
 }
 
+@media (max-width: 440px) {
+  [data-theme="shrine"] .login-card {
+    padding-top: 3.1rem;
+  }
+  [data-theme="shrine"][data-mode="dark"] .login-card {
+    padding-top: 4.25rem;
+  }
+  [data-theme="shrine"] .shrine-hero-day {
+    top: -22px;
+    left: -10px;
+    width: calc(100% + 20px);
+  }
+  [data-theme="shrine"][data-mode="dark"] .shrine-hero-night {
+    top: -18px;
+    left: -8px;
+    width: calc(100% + 16px);
+  }
+}
+
 /* =====================================================================
    Messages — shrine override pass 2
    远古神社：朱红 / 鎏金 / 藏青 / 苔绿 / 朱砂 五色为引；命令回显落于头部，
