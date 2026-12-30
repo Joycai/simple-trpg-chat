@@ -21,6 +21,7 @@ export function useSidebar() {
   // so the initial collapsed state doesn't slide on page load.
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [isMobile, setIsMobile] = useState<boolean>(false);
+  const wasMobileRef = useRef<boolean | null>(null);
   const stopResizeRef = useRef<(() => void) | null>(null);
   useEffect(() => () => stopResizeRef.current?.(), []);
 
@@ -37,12 +38,17 @@ export function useSidebar() {
     const checkIsMobile = () => {
       const mobile = window.innerWidth < 1024;
       setIsMobile(mobile);
-      if (mobile) {
-        setCollapsedState(true);
-      } else {
-        const savedCollapsed = localStorage.getItem("trpg-sidebar-collapsed");
-        setCollapsedState(savedCollapsed === "true");
+      // Keyboard and browser chrome resizes must leave an open drawer alone.
+      const crossedBreakpoint = wasMobileRef.current !== null && wasMobileRef.current !== mobile;
+      if (wasMobileRef.current === null || crossedBreakpoint) {
+        if (mobile) {
+          setCollapsedState(true);
+        } else {
+          const savedCollapsed = localStorage.getItem("trpg-sidebar-collapsed");
+          setCollapsedState(savedCollapsed === "true");
+        }
       }
+      wasMobileRef.current = mobile;
     };
     checkIsMobile();
     window.addEventListener("resize", checkIsMobile);
