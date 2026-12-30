@@ -75,7 +75,7 @@ export function RoomSettings({ roomId, roomName, currentTheme, currentThemeMode,
   return (
     <OverlayShell
       onClose={onClose}
-      panelClassName="bg-surface border border-border rounded-theme theme-border shadow-2xl w-full max-w-md md:max-w-2xl mx-4 h-[85vh] md:h-[34rem] max-h-[90vh] overflow-hidden flex flex-col"
+      panelClassName="bg-surface border border-border rounded-theme theme-border shadow-2xl w-full max-w-md md:max-w-2xl mx-4 h-[min(34rem,88dvh)] max-h-[90dvh] overflow-hidden flex flex-col"
     >
       {(close) => (
         <>
@@ -91,7 +91,7 @@ export function RoomSettings({ roomId, roomName, currentTheme, currentThemeMode,
           {/* Navigation + Content */}
           <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
             {/* Left tab rail */}
-            <div className="flex md:flex-col border-b md:border-b-0 md:border-r border-border overflow-x-auto md:overflow-x-visible md:overflow-y-auto select-none shrink-0 md:w-44 bg-surface-alt/10 py-1.5 md:py-4 px-2 gap-1 scrollbar-none">
+            <div className="flex md:flex-col border-b md:border-b-0 md:border-r border-border overflow-x-auto md:overflow-x-visible md:overflow-y-auto overscroll-contain select-none shrink-0 md:w-44 bg-surface-alt/10 py-1.5 md:py-4 px-2 gap-1 no-scrollbar">
               {tabs.map(([key, Icon, label]) => {
                 const isActive = tab === key;
                 return (
@@ -113,7 +113,7 @@ export function RoomSettings({ roomId, roomName, currentTheme, currentThemeMode,
             </div>
 
             {/* Content pane — replays the fade-rise on tab change */}
-            <PaneTransition paneKey={tab} className="flex-1 overflow-y-auto p-5 md:p-6 bg-surface">
+            <PaneTransition paneKey={tab} className="flex-1 overflow-y-auto overscroll-contain p-5 md:p-6 bg-surface">
               {tab === "theme" && (
                 <div className="flex flex-col gap-3">
                   <div>
@@ -210,7 +210,7 @@ export function RoomSettings({ roomId, roomName, currentTheme, currentThemeMode,
                         }`}
                       >
                         <span
-                          className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                          className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-on-scrim shadow transition-transform ${
                             followTimeline ? "translate-x-5" : ""
                           }`}
                         />

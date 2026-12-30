@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ImageOff, ImagePlus, Loader2, Pencil, Trash2, AlertTriangle } from "lucide-react";
+import { isImeComposing } from "@/lib/ui/ime";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -222,7 +223,7 @@ export function RoomBackgroundManager({ roomId }: { roomId: number }) {
                       maxLength={50}
                       onChange={(e) => setRenameDraft(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") handleRename(bg.id);
+                        if (e.key === "Enter" && !isImeComposing(e)) handleRename(bg.id);
                         if (e.key === "Escape") setRenamingId(null);
                       }}
                       onBlur={() => handleRename(bg.id)}
@@ -245,7 +246,7 @@ export function RoomBackgroundManager({ roomId }: { roomId: number }) {
                           setRenameDraft(bg.title || "");
                           setConfirmDeleteId(null);
                         }}
-                        className="text-text-dim hover:text-text transition cursor-pointer shrink-0"
+                        className="p-1.5 rounded-theme hover:bg-surface-alt text-text-dim hover:text-text transition cursor-pointer shrink-0"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -257,7 +258,7 @@ export function RoomBackgroundManager({ roomId }: { roomId: number }) {
                           isConfirmingDelete ? handleDelete(bg.id) : setConfirmDeleteId(bg.id)
                         }
                         onBlur={() => setConfirmDeleteId(null)}
-                        className={`transition cursor-pointer shrink-0 ${
+                        className={`p-1.5 rounded-theme hover:bg-surface-alt transition cursor-pointer shrink-0 ${
                           isConfirmingDelete ? "text-danger animate-pulse" : "text-text-dim hover:text-danger"
                         }`}
                       >

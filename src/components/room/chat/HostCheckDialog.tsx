@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { requestSkillCheckAction, psychologyHiddenRollAction, requestSanCheckAction } from "@/app/actions/checks";
 import { useTranslations } from "next-intl";
-import { useOverlayTransition } from "@/lib/ui/useOverlayTransition";
+import { OverlayShell } from "@/components/shared/OverlayShell";
+import { isImeComposing } from "@/lib/ui/ime";
 import { Icons } from "@/components/shared/icons";
 import { ThemedSelect } from "@/components/shared/ThemedSelect";
 import type { RuleCapabilities } from "@/lib/rules";
@@ -33,7 +34,6 @@ export function HostCheckDialog({ roomId, players, isPrivate = false, channelTar
   const tCommon = useTranslations("common");
   const hostLabel = useHostLabel();
   const playerLabel = usePlayerLabel();
-  const { close, panelRef, backdropRef, panelClass } = useOverlayTransition(onClose);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [skillName, setSkillName] = useState("");
   const [diceType, setDiceType] = useState("d100");
@@ -119,7 +119,7 @@ export function HostCheckDialog({ roomId, players, isPrivate = false, channelTar
           : !!skillName.trim()
   );
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (close: () => void) => {
     if (!canSubmit) return;
     const targets = [...selectedIds];
     if (mode === "psychology") {
@@ -156,163 +156,169 @@ export function HostCheckDialog({ roomId, players, isPrivate = false, channelTar
     : "bg-gradient-to-b from-accent to-accent/80 text-accent-foreground shadow-[0_0_18px_rgb(var(--theme-accent)/0.4)]";
 
   return (
-    <div ref={backdropRef} className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4" onClick={close}>
-      <div ref={panelRef} className={`bg-surface theme-border rounded-theme shadow-2xl p-4 sm:p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain w-full max-w-md ${panelClass}`}
-        onClick={e => e.stopPropagation()}>
-        {/* Header */}
-        <div className="flex justify-between items-center mb-5">
-          <h3 className="flex items-center gap-2 font-bold text-xl text-text font-theme-display">
-            {TitleIcon && <TitleIcon className={`w-5 h-5 ${titleToneCls}`} />}
-            {title}
-          </h3>
-          <button onClick={close} aria-label={tCommon("close")}
-            className="p-1 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition cursor-pointer">
-            <Icons.X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-5">
-          {/* Psychology hidden-roll notice */}
-          {mode === "psychology" && (
-            <div className="flex gap-2.5 px-4 py-3 rounded-theme border border-ai/30 bg-ai/5">
-              <Icons.Info className="w-4 h-4 text-ai shrink-0 mt-0.5" />
-              <span className="text-sm text-text-muted leading-relaxed">{t("psyHint", { host: hostLabel, player: playerLabel })}</span>
-            </div>
-          )}
-
-          {/* Player selection (title is rule-specific: 调查员 / 冒险者 / 特工 / …) */}
-          <div className="flex flex-col gap-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-text-muted">{t("selectPlayers", { player: playerLabel })}</span>
-              {nonBotIds.length > 0 && (
-                <button onClick={requireAllNoBot} className={`text-sm font-medium hover:underline cursor-pointer ${linkToneCls}`}>
-                  {allNonBotSelected ? t("deselectAll") : t("requireAllNoBot")}
-                </button>
-              )}
-            </div>
-            <div className="flex flex-col gap-2 max-h-56 overflow-y-auto">
-              {players.map(p => {
-                const sel = selectedIds.has(p.id);
-                return (
-                  <label key={p.id}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-theme border cursor-pointer transition select-none ${rowCls(sel)}`}>
-                    <input type="checkbox" checked={sel} onChange={() => togglePlayer(p.id)} className="sr-only" />
-                    <span className={`flex items-center justify-center w-5 h-5 rounded-[6px] border shrink-0 transition ${boxCls(sel)}`}>
-                      <Icons.Check className="w-3.5 h-3.5" />
-                    </span>
-                    <span className="text-[15px] text-text">{p.nickname}</span>
-                    {p.isBot && (
-                      <span className="text-[10px] font-bold text-ai border border-ai/40 rounded px-1.5 py-0.5 leading-none">
-                        {t("botBadge")}
-                      </span>
-                    )}
-                  </label>
-                );
-              })}
-            </div>
+    <OverlayShell
+      variant="modal"
+      onClose={onClose}
+      ariaLabel={title}
+      panelClassName="bg-surface theme-border rounded-theme shadow-2xl p-4 sm:p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain w-full max-w-md"
+    >
+      {(close) => (
+        <>
+          {/* Header */}
+          <div className="flex justify-between items-center mb-5">
+            <h3 className="flex items-center gap-2 font-bold text-xl text-text font-theme-display">
+              {TitleIcon && <TitleIcon className={`w-5 h-5 ${titleToneCls}`} />}
+              {title}
+            </h3>
+            <button onClick={close} aria-label={tCommon("close")}
+              className="p-1 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition cursor-pointer">
+              <Icons.X className="w-5 h-5" />
+            </button>
           </div>
 
-          {/* Normal check: skill + dice */}
-          {mode === "check" && (
-            <>
-              <div>
-                <label className="text-sm text-text-muted mb-2 block">{t("skillName")}</label>
-                <input value={skillName} onChange={e => setSkillName(e.target.value)}
-                  placeholder={checkOptions?.skillNameOptional ? t("skillOptionalPlaceholder") : t("skillPlaceholder")}
-                  className={fieldCls} autoFocus onKeyDown={e => e.key === "Enter" && handleSubmit()} />
+          <div className="flex flex-col gap-5">
+            {/* Psychology hidden-roll notice */}
+            {mode === "psychology" && (
+              <div className="flex gap-2.5 px-4 py-3 rounded-theme border border-ai/30 bg-ai/5">
+                <Icons.Info className="w-4 h-4 text-ai shrink-0 mt-0.5" />
+                <span className="text-sm text-text-muted leading-relaxed">{t("psyHint", { host: hostLabel, player: playerLabel })}</span>
+              </div>
+            )}
 
-                {/* Recent skill-name history — click a tag to fill the input. */}
-                {history.length > 0 && (
-                  <div className="mt-3">
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="flex-1 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
-                      <span className="flex items-center gap-1.5 text-[11px] tracking-wide text-text-dim">
-                        <Icons.Clock className="w-3 h-3 text-accent" />
-                        {t("recentChecks")}
-                      </span>
-                      <span className="flex-1 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {history.map((name, i) => (
-                        <button key={name} type="button" onClick={() => setSkillName(name)}
-                          className={`px-2.5 py-1 rounded-theme text-[13px] transition cursor-pointer ${
-                            i === 0
-                              ? "bg-primary text-primary-foreground border border-primary-hover"
-                              : "bg-surface-alt text-text border border-accent/40 hover:bg-primary/10 hover:border-primary/50"
-                          }`}>
-                          {name}
-                        </button>
-                      ))}
-                      <button type="button" onClick={clearHistory}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-theme text-[12px] text-text-muted border border-dashed border-border hover:text-text hover:border-text-dim transition cursor-pointer">
-                        <Icons.Trash2 className="w-3 h-3" />
-                        {t("clearHistory")}
-                      </button>
-                    </div>
-                  </div>
+            {/* Player selection (title is rule-specific: 调查员 / 冒险者 / 特工 / …) */}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-text-muted">{t("selectPlayers", { player: playerLabel })}</span>
+                {nonBotIds.length > 0 && (
+                  <button onClick={requireAllNoBot} className={`text-sm font-medium hover:underline cursor-pointer ${linkToneCls}`}>
+                    {allNonBotSelected ? t("deselectAll") : t("requireAllNoBot")}
+                  </button>
                 )}
               </div>
-              {checkOptions ? (
-                /* Rule-specialized fields (狩魂者): optional DC + style dice. */
-                <div className="grid grid-cols-2 gap-3">
-                  {checkOptions.dcField && (
-                    <div>
-                      <label className="text-sm text-text-muted mb-2 block">{t("dcLabel")}</label>
-                      <input type="number" min={0} max={999} value={dcInput}
-                        onChange={e => setDcInput(e.target.value)} placeholder={t("dcPlaceholder")}
-                        className={fieldCls} onKeyDown={e => e.key === "Enter" && handleSubmit()} />
-                    </div>
-                  )}
-                  {styleBounds && (
-                    <div>
-                      <label className="text-sm text-text-muted mb-2 block">
-                        {t("styleDiceLabel", { min: styleBounds.min, max: styleBounds.max })}
-                      </label>
-                      <input type="number" min={styleBounds.min} max={styleBounds.max} value={styleDice}
-                        onChange={e => {
-                          const v = parseInt(e.target.value, 10);
-                          setStyleDice(isNaN(v) ? 0 : Math.min(styleBounds.max, Math.max(styleBounds.min, v)));
-                        }}
-                        className={fieldCls} onKeyDown={e => e.key === "Enter" && handleSubmit()} />
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div>
-                  <label className="text-sm text-text-muted mb-2 block">{t("diceType")}</label>
-                  <ThemedSelect value={diceType} onChange={e => setDiceType(e.target.value)}>
-                    <option value="d100">d100</option>
-                    <option value="d20">d20</option>
-                    <option value="d10">d10</option>
-                  </ThemedSelect>
-                </div>
-              )}
-            </>
-          )}
-
-          {/* Sanity check: success / failure loss */}
-          {mode === "sancheck" && (
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-sm text-text-muted mb-2 block">{t("sanSuccessLoss")}</label>
-                <input value={successExpr} onChange={e => setSuccessExpr(e.target.value)} placeholder={t("sanLossPlaceholder")}
-                  className={fieldCls} autoFocus />
-              </div>
-              <div>
-                <label className="text-sm text-text-muted mb-2 block">{t("sanFailureLoss")}</label>
-                <input value={failureExpr} onChange={e => setFailureExpr(e.target.value)} placeholder={t("sanLossPlaceholder")}
-                  className={fieldCls} onKeyDown={e => e.key === "Enter" && handleSubmit()} />
+              <div className="flex flex-col gap-2 max-h-56 overflow-y-auto overscroll-contain">
+                {players.map(p => {
+                  const sel = selectedIds.has(p.id);
+                  return (
+                    <label key={p.id}
+                      className={`flex items-center gap-3 px-4 py-3 rounded-theme border cursor-pointer transition select-none ${rowCls(sel)}`}>
+                      <input type="checkbox" checked={sel} onChange={() => togglePlayer(p.id)} className="sr-only" />
+                      <span className={`flex items-center justify-center w-5 h-5 rounded-[6px] border shrink-0 transition ${boxCls(sel)}`}>
+                        <Icons.Check className="w-3.5 h-3.5" />
+                      </span>
+                      <span className="text-[15px] text-text">{p.nickname}</span>
+                      {p.isBot && (
+                        <span className="text-[10px] font-bold text-ai border border-ai/40 rounded px-1.5 py-0.5 leading-none">
+                          {t("botBadge")}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             </div>
-          )}
 
-          {/* Submit */}
-          <button onClick={handleSubmit} disabled={!canSubmit}
-            className={`w-full py-3 rounded-theme font-bold text-sm transition hover:brightness-110 cursor-pointer disabled:opacity-40 disabled:shadow-none ${btnCls}`}>
-            {submitLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+            {/* Normal check: skill + dice */}
+            {mode === "check" && (
+              <>
+                <div>
+                  <label className="text-sm text-text-muted mb-2 block">{t("skillName")}</label>
+                  <input value={skillName} onChange={e => setSkillName(e.target.value)}
+                    placeholder={checkOptions?.skillNameOptional ? t("skillOptionalPlaceholder") : t("skillPlaceholder")}
+                    className={fieldCls} autoFocus onKeyDown={e => e.key === "Enter" && !isImeComposing(e) && handleSubmit(close)} />
+
+                  {/* Recent skill-name history — click a tag to fill the input. */}
+                  {history.length > 0 && (
+                    <div className="mt-3">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="flex-1 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
+                        <span className="flex items-center gap-1.5 text-[11px] tracking-wide text-text-dim">
+                          <Icons.Clock className="w-3 h-3 text-accent" />
+                          {t("recentChecks")}
+                        </span>
+                        <span className="flex-1 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {history.map((name, i) => (
+                          <button key={name} type="button" onClick={() => setSkillName(name)}
+                            className={`px-2.5 py-1 rounded-theme text-[13px] transition cursor-pointer ${
+                              i === 0
+                                ? "bg-primary text-primary-foreground border border-primary-hover"
+                                : "bg-surface-alt text-text border border-accent/40 hover:bg-primary/10 hover:border-primary/50"
+                            }`}>
+                            {name}
+                          </button>
+                        ))}
+                        <button type="button" onClick={clearHistory}
+                          className="flex items-center gap-1 px-2.5 py-1 rounded-theme text-[12px] text-text-muted border border-dashed border-border hover:text-text hover:border-text-dim transition cursor-pointer">
+                          <Icons.Trash2 className="w-3 h-3" />
+                          {t("clearHistory")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {checkOptions ? (
+                  /* Rule-specialized fields (狩魂者): optional DC + style dice. */
+                  <div className="grid grid-cols-2 gap-3">
+                    {checkOptions.dcField && (
+                      <div>
+                        <label className="text-sm text-text-muted mb-2 block">{t("dcLabel")}</label>
+                        <input type="number" min={0} max={999} value={dcInput}
+                          onChange={e => setDcInput(e.target.value)} placeholder={t("dcPlaceholder")}
+                          className={fieldCls} onKeyDown={e => e.key === "Enter" && !isImeComposing(e) && handleSubmit(close)} />
+                      </div>
+                    )}
+                    {styleBounds && (
+                      <div>
+                        <label className="text-sm text-text-muted mb-2 block">
+                          {t("styleDiceLabel", { min: styleBounds.min, max: styleBounds.max })}
+                        </label>
+                        <input type="number" min={styleBounds.min} max={styleBounds.max} value={styleDice}
+                          onChange={e => {
+                            const v = parseInt(e.target.value, 10);
+                            setStyleDice(isNaN(v) ? 0 : Math.min(styleBounds.max, Math.max(styleBounds.min, v)));
+                          }}
+                          className={fieldCls} onKeyDown={e => e.key === "Enter" && !isImeComposing(e) && handleSubmit(close)} />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <label className="text-sm text-text-muted mb-2 block">{t("diceType")}</label>
+                    <ThemedSelect value={diceType} onChange={e => setDiceType(e.target.value)}>
+                      <option value="d100">d100</option>
+                      <option value="d20">d20</option>
+                      <option value="d10">d10</option>
+                    </ThemedSelect>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Sanity check: success / failure loss */}
+            {mode === "sancheck" && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-sm text-text-muted mb-2 block">{t("sanSuccessLoss")}</label>
+                  <input value={successExpr} onChange={e => setSuccessExpr(e.target.value)} placeholder={t("sanLossPlaceholder")}
+                    className={fieldCls} autoFocus />
+                </div>
+                <div>
+                  <label className="text-sm text-text-muted mb-2 block">{t("sanFailureLoss")}</label>
+                  <input value={failureExpr} onChange={e => setFailureExpr(e.target.value)} placeholder={t("sanLossPlaceholder")}
+                    className={fieldCls} onKeyDown={e => e.key === "Enter" && !isImeComposing(e) && handleSubmit(close)} />
+                </div>
+              </div>
+            )}
+
+            {/* Submit */}
+            <button onClick={() => handleSubmit(close)} disabled={!canSubmit}
+              className={`w-full py-3 rounded-theme font-bold text-sm transition hover:brightness-110 cursor-pointer disabled:opacity-40 disabled:shadow-none ${btnCls}`}>
+              {submitLabel}
+            </button>
+          </div>
+        </>
+      )}
+    </OverlayShell>
   );
 }

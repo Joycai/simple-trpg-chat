@@ -67,6 +67,8 @@ export function NotebookViewer({ note, category, entities, readOnly, onEdit, onD
                 <button
                   onClick={() => setMenuOpen((v) => !v)}
                   className="flex items-center justify-center w-9 h-9 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition cursor-pointer"
+                  aria-label={t("moreActions")}
+                  title={t("moreActions")}
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
                 >
@@ -99,7 +101,7 @@ export function NotebookViewer({ note, category, entities, readOnly, onEdit, onD
       </div>
 
       {/* Markdown body */}
-      <div className="notebook-note-body flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4">
+      <div className="notebook-note-body flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4">
         {note.content.trim() ? (
           <MarkdownRenderer
             content={note.content}

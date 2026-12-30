@@ -49,7 +49,8 @@ export function MembersDialog({
   return (
     <OverlayShell
       onClose={onClose}
-      panelClassName="bg-surface theme-border overlay-modal rounded-theme shadow-2xl p-6 w-full max-w-md mx-4"
+      ariaLabel={t("titleMembers")}
+      panelClassName="bg-surface theme-border overlay-modal rounded-theme shadow-2xl p-6 w-full max-w-md mx-4 max-h-[88dvh] flex flex-col overflow-hidden"
     >
       {(close) => (
        <>
@@ -69,7 +70,7 @@ export function MembersDialog({
         </div>
 
         {/* Member list */}
-        <div className="flex flex-col gap-1.5 max-h-[55vh] overflow-y-auto -mx-1 px-1">
+        <div className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-1 px-1">
           {(players || []).map((p: { users?: { id?: number; isBot?: boolean; displayName?: string; username?: string }; user?: { id?: number; isBot?: boolean; displayName?: string; username?: string }; user_id?: number; room_members?: { nickname?: string; avatarColor?: string | null; avatar?: string | null }; nickname?: string }, i: number) => {
             const u = p.users || p.user || { id: p.user_id, displayName: p.nickname || "Player", isBot: false };
             const nick = p.room_members?.nickname || u.displayName || u.username || "#" + u.id;
@@ -80,7 +81,7 @@ export function MembersDialog({
             const badgeColor = p.room_members?.avatarColor || getRandomColorForUser(u.id);
             const { isBotDisabled, isProviderError } = getBotStatus(u, aiEnabled, validProviderIds);
             return (
-              <div key={i} className={`flex items-center gap-3 px-3 py-2.5 rounded-theme border transition ${
+              <div key={i} className={`flex flex-wrap items-center gap-3 px-3 py-2.5 rounded-theme border transition ${
                 isMe ? "border-primary/40 bg-primary/5" : "border-transparent hover:bg-surface-alt"
               }`}>
                 {/* Avatar */}
@@ -109,7 +110,7 @@ export function MembersDialog({
                 </div>
 
                 {/* Name + role */}
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 basis-28 min-w-0">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className={`text-[15px] truncate ${isMe ? "font-bold text-primary" : "font-bold text-text"}`}>{nick}</span>
                     {isMe && <span className="shrink-0 text-xs text-text-muted">{t("suffixMe")}</span>}
@@ -130,7 +131,7 @@ export function MembersDialog({
 
                 {/* Actions */}
                 {!isMe && (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                     {canOpenMemberCard({ id: userId, isHost }, u.id ?? 0) && (
                       <button
                         onClick={() => onViewPlayerCard(u.id ?? 0, nick)}

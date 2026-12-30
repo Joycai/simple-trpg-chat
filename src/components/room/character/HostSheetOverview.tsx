@@ -159,7 +159,7 @@ export function HostSheetOverview({ roomId, refreshKey, onlineUserIds, onClose, 
   };
 
   return (
-    <OverlayShell onClose={onClose} panelClassName="overlay-modal theme-border w-full max-w-5xl mx-4 max-h-[85vh] flex flex-col bg-surface rounded-theme overflow-hidden">
+    <OverlayShell onClose={onClose} ariaLabel={t("overviewTitle")} panelClassName="overlay-modal theme-border w-full max-w-5xl mx-4 max-h-[88dvh] flex flex-col bg-surface rounded-theme overflow-hidden">
       {(close) => (
         <>
           <header className="shrink-0 flex items-center gap-3 px-6 py-4 border-b border-border flex-wrap">
@@ -172,7 +172,7 @@ export function HostSheetOverview({ roomId, refreshKey, onlineUserIds, onClose, 
                 </span>
               )}
             </h2>
-            <div role="group" aria-label="filter" className="flex gap-1.5">
+            <div role="group" aria-label={t("overviewFilterLabel")} className="flex gap-1.5">
               {(["all", "incomplete"] as const).map((f) => (
                 <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}
                   className={`text-xs leading-7 px-3 rounded-full border transition cursor-pointer ${filter === f
@@ -193,7 +193,7 @@ export function HostSheetOverview({ roomId, refreshKey, onlineUserIds, onClose, 
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto overscroll-contain">
             {!data && !failed && (
               <div className="p-6 flex flex-col gap-3" aria-busy="true">
                 {[0, 1].map((i) => (
@@ -329,7 +329,7 @@ export function HostSheetOverview({ roomId, refreshKey, onlineUserIds, onClose, 
   );
 }
 
-const stepCls = "flex items-center justify-center w-6 h-6 rounded-md border border-input-border bg-surface-alt text-text-muted hover:text-primary transition cursor-pointer disabled:opacity-40 disabled:cursor-default shrink-0";
+const stepCls = "flex items-center justify-center w-7 h-7 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:h-9 rounded-md border border-input-border bg-surface-alt text-text-muted hover:text-primary transition cursor-pointer disabled:opacity-40 disabled:cursor-default shrink-0";
 
 function ratioColor(pct: number): string {
   return pct > 60 ? "var(--theme-success)" : pct > 30 ? "var(--theme-warning)" : "var(--theme-danger)";

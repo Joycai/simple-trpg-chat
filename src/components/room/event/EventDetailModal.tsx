@@ -108,7 +108,7 @@ export function EventDetailModal({ roomId, eventId, isHost = false, players = []
   const published = event?.status === "partial" || event?.status === "full";
 
   return (
-    <OverlayShell onClose={onClose} panelClassName="w-full max-w-lg mx-4 max-h-[85vh] bg-surface theme-border rounded-theme shadow-2xl flex flex-col overflow-hidden">
+    <OverlayShell onClose={onClose} panelClassName="w-full max-w-lg mx-4 max-h-[88dvh] bg-surface theme-border rounded-theme shadow-2xl flex flex-col overflow-hidden">
       {(close) => (
         <>
           {/* header — event tag + host edit + close */}
@@ -122,11 +122,11 @@ export function EventDetailModal({ roomId, eventId, isHost = false, players = []
                   <Icons.Pencil className="w-4 h-4" />
                 </button>
               )}
-              <button onClick={close} className="w-8 h-8 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt flex items-center justify-center cursor-pointer transition"><Icons.X className="w-5 h-5" /></button>
+              <button onClick={close} aria-label={tCommon("close")} className="p-1.5 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt flex items-center justify-center cursor-pointer transition"><Icons.X className="w-5 h-5" /></button>
             </span>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4">
             {event === undefined ? (
               <div className="flex items-center justify-center py-10 text-text-muted"><Icons.Loader2 className="w-6 h-6 animate-spin" /></div>
             ) : event === null ? (
@@ -258,7 +258,7 @@ export function EventDetailModal({ roomId, eventId, isHost = false, players = []
                   {retractError && <Notice variant="error" className="mb-4">{retractError}</Notice>}
                   <div className="flex justify-end gap-2">
                     <button onClick={c} className="px-4 py-2 rounded-theme border border-border text-text text-sm font-bold hover:bg-surface-alt transition cursor-pointer">{tCommon("cancel")}</button>
-                    <button onClick={doRetract} disabled={busy} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-theme bg-danger text-white text-sm font-bold hover:opacity-90 transition disabled:opacity-50 cursor-pointer">
+                    <button onClick={doRetract} disabled={busy} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-theme bg-danger text-danger-foreground text-sm font-bold hover:opacity-90 transition disabled:opacity-50 cursor-pointer">
                       {busy && <Icons.Loader2 className="w-4 h-4 animate-spin" />}
                       {t("retractConfirmAction")}
                     </button>

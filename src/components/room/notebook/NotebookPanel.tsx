@@ -1,11 +1,12 @@
 "use client";
 
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icons } from "@/components/shared/icons";
 import { Notice } from "@/components/shared/Notice";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useOverlayTransition } from "@/lib/ui/useOverlayTransition";
+import { useModalFocus } from "@/lib/ui/useModalFocus";
 import { useEscapeToClose } from "@/lib/ui/overlay-esc";
 import {
   createNoteAction, updateNoteAction, deleteNoteAction, createCategoryAction, updateCategoryAction, deleteCategoryAction,
@@ -55,6 +56,12 @@ export function NotebookPanel({ roomId, userId, players, onOpenEvent, onClose, r
   // path, so the default Escape-closes behavior is disabled and re-registered
   // below with `guardedClose` (declared after the guard's dependencies).
   const { close, panelRef, backdropRef, panelClass, afterEnter } = useOverlayTransition(onClose, "drawer", { closeOnEscape: false });
+  const focusRef = useRef<HTMLDivElement | null>(null);
+  const attachPanel = useCallback((node: HTMLDivElement | null) => {
+    focusRef.current = node;
+    panelRef(node);
+  }, [panelRef]);
+  useModalFocus(focusRef);
 
   const [detail, setDetail] = useState<Distribution | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -221,14 +228,19 @@ export function NotebookPanel({ roomId, userId, players, onOpenEvent, onClose, r
   useEscapeToClose(guardedClose);
 
   return (
-    <div className="fixed inset-0 z-50 flex font-theme" onClick={guardedClose}>
+    <div className="fixed inset-0 z-50 h-dvh flex font-theme" onClick={guardedClose}>
       <div ref={backdropRef} className="absolute inset-0 bg-scrim/30" />
       <div
-        ref={panelRef} className={`notebook-panel relative ml-auto w-full sm:w-[44rem] bg-surface border-l border-border shadow-2xl h-full flex flex-col overflow-hidden ${panelClass}`}
+        ref={attachPanel}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("title")}
+        className={`notebook-panel relative ml-auto w-full sm:w-[44rem] bg-surface border-l border-border shadow-2xl h-full flex flex-col overflow-hidden ${panelClass}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Panel header */}
-        <div className="bg-surface border-b border-border px-4 sm:px-6 py-4 flex items-center gap-3 shrink-0">
+        <div className="bg-surface border-b border-border px-4 sm:px-6 pb-4 pt-[max(1rem,env(safe-area-inset-top))] flex items-center gap-3 shrink-0">
           <Icons.NotebookPen className="w-5 h-5 text-accent" />
           <h3 className="font-bold text-text text-xl font-theme-display flex-1">{t("title")}</h3>
           <button onClick={guardedClose} className="text-text-muted hover:text-text p-1 rounded-theme hover:bg-surface-alt transition cursor-pointer" aria-label={tCommon("close")}>
@@ -255,7 +267,7 @@ export function NotebookPanel({ roomId, userId, players, onOpenEvent, onClose, r
             its identity while typing (see the IME note below). */}
         <PaneTransition
           paneKey={editing ? "editor" : "browse"}
-          className="flex-1 min-h-0 flex flex-col"
+          className="flex-1 min-h-0 flex flex-col pb-[max(1rem,env(safe-area-inset-bottom))] [&_.overflow-y-auto]:overscroll-contain"
         >
         {editing ? (
           <NotebookEditor
@@ -284,7 +296,7 @@ export function NotebookPanel({ roomId, userId, players, onOpenEvent, onClose, r
           /* Two panes: sidebar (search/categories/list) + note viewer */
           <div className="flex-1 min-h-0 flex">
             <div className={`${selected ? "hidden sm:flex" : "flex"} w-full sm:w-60 sm:border-r border-border flex-col min-h-0 shrink-0`}>
-              <div className="px-3 pt-3 pb-2 border-b border-border shrink-0 overflow-y-auto max-h-[45%]">
+              <div className="px-3 pt-3 pb-2 border-b border-border shrink-0 overflow-y-auto overscroll-contain max-h-[45%]">
                 <NotebookCategoryList
                   categories={categories}
                   counts={categoryCounts}

@@ -40,7 +40,7 @@ export function AvatarColorBand({
             : <span className="w-full h-full flex items-center justify-center text-2xl font-bold"
                 style={{ backgroundColor: selectedColor, color: getContrastColor(selectedColor) }}>{nickname.charAt(0).toUpperCase()}</span>}
         </div>
-        <button onClick={() => inputRef.current?.click()} title={t("changeAvatar")}
+        <button onClick={() => inputRef.current?.click()} title={t("changeAvatar")} aria-label={t("changeAvatar")}
           className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary text-primary-foreground border-2 border-surface flex items-center justify-center cursor-pointer">
           <Icons.Pencil className="w-3 h-3" />
         </button>

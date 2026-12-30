@@ -101,7 +101,7 @@ export function DiceAnnouncerSettings({ roomId }: { roomId: number }) {
           }`}
         >
           <span
-            className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+            className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-on-scrim shadow transition-transform ${
               enabled ? "translate-x-5" : ""
             }`}
           />

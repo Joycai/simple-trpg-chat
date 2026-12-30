@@ -41,7 +41,7 @@ export function NotebookShareModal({ note, players, userId, onCancel, onShare, s
 
   return (
     <OverlayShell portal onClose={onCancel} layerClassName="z-[70]" scrimClassName="bg-scrim/50" rootClassName="p-4"
-      panelClassName="bg-surface rounded-theme theme-border p-6 max-w-md w-full max-h-[88vh] overflow-y-auto shadow-2xl border border-border overlay-modal">
+      panelClassName="bg-surface rounded-theme theme-border p-6 max-w-md w-full max-h-[88dvh] overflow-y-auto overscroll-contain shadow-2xl border border-border overlay-modal">
       {(close) => (
         <>
           <div className="flex justify-between items-center mb-4">
@@ -74,7 +74,7 @@ export function NotebookShareModal({ note, players, userId, onCancel, onShare, s
           {targets.length === 0 ? (
             <p className="text-sm text-text-dim text-center py-8">{t("shareNoMembers")}</p>
           ) : (
-            <div className="flex flex-col gap-2 max-h-[42vh] overflow-y-auto pr-1">
+            <div className="flex flex-col gap-2 max-h-[42dvh] overflow-y-auto overscroll-contain pr-1">
               {targets.map((p) => {
                 const isSel = selected.includes(p.id);
                 const color = p.avatarColor || getRandomColorForUser(p.id);

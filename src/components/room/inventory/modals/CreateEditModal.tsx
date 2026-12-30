@@ -145,7 +145,7 @@ export function CreateEditModal({
 
           {/* Body: the content editor stays put while every other field lives in a
               grid-rows collapse group that eases shut when the editor expands. */}
-          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col">
             {/* Collapsible top group: type / title / type-specific meta */}
             <div className={`grid transition-[grid-template-rows] duration-300 ease-[var(--ease-spring-smooth)] ${contentExpanded ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}>
               <div className={`min-h-0 overflow-hidden flex flex-col gap-4 pb-4 transition-opacity duration-200 ${contentExpanded ? "opacity-0" : "opacity-100"}`}>
@@ -194,7 +194,7 @@ export function CreateEditModal({
                     <label className="text-xs text-text-dim font-medium mb-1.5 block">{t("sourceLabel")}</label>
                     <div className="flex flex-wrap gap-2">
                       {([["kp", t("sourceKp", { host: hostLabel })], ["player", t("sourcePlayer", { player: playerLabel })], ["system", t("sourceSystem")]] as const).map(([v, label]) => (
-                        <button key={v} type="button" onClick={() => onMetaChange({ ...meta, source: v })} className={pillCls(source === v, "border-ai bg-ai text-white")}>{label}</button>
+                        <button key={v} type="button" onClick={() => onMetaChange({ ...meta, source: v })} className={pillCls(source === v, "border-ai bg-ai text-ai-foreground")}>{label}</button>
                       ))}
                     </div>
                   </div>
@@ -205,9 +205,9 @@ export function CreateEditModal({
                   <div>
                     <label className="text-xs text-text-dim font-medium mb-1.5 block">{t("relationLabel", { player: playerLabel })}</label>
                     <div className="flex flex-wrap gap-2">
-                      {([["ally", t("relationAlly"), "border-success bg-success text-white"],
+                      {([["ally", t("relationAlly"), "border-success bg-success text-success-foreground"],
                          ["neutral", t("relationNeutral"), "border-accent bg-accent text-accent-foreground"],
-                         ["hostile", t("relationHostile"), "border-danger bg-danger text-white"],
+                         ["hostile", t("relationHostile"), "border-danger bg-danger text-danger-foreground"],
                          ["unknown", t("relationUnknown"), "border-text-dim bg-text-dim text-surface"]] as const).map(([v, label, cls]) => (
                         <button key={v} type="button" onClick={() => onMetaChange({ ...meta, relation: v })} className={pillCls(relation === v, cls)}>{label}</button>
                       ))}
@@ -221,7 +221,7 @@ export function CreateEditModal({
                     <label className="text-xs text-text-dim font-medium mb-1.5 block">{t("categoryLabel")}</label>
                     <div className="flex flex-wrap gap-2">
                       {([["weapon", t("catWeapon")], ["tool", t("catTool")], ["consumable", t("catConsumable")], ["other", t("catOther")]] as const).map(([v, label]) => (
-                        <button key={v} type="button" onClick={() => onMetaChange({ ...meta, category: v })} className={pillCls(category === v, "border-success bg-success text-white")}>{label}</button>
+                        <button key={v} type="button" onClick={() => onMetaChange({ ...meta, category: v })} className={pillCls(category === v, "border-success bg-success text-success-foreground")}>{label}</button>
                       ))}
                     </div>
                   </div>

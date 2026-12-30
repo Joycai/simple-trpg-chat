@@ -114,7 +114,18 @@ export function ManageView({
                       : "border-border bg-surface-alt hover:border-primary/30"
                   }`}>
                     {/* Info — click to view full detail */}
-                    <div className="p-4 cursor-pointer" onClick={() => onViewDetail(item)}>
+                    <div
+                      className="p-4 cursor-pointer"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onViewDetail(item)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onViewDetail(item);
+                        }
+                      }}
+                    >
                       <div className="flex items-start gap-2.5">
                         <TypeIcon className={`w-5 h-5 mt-0.5 shrink-0 ${typeColorClass[item.type]}`} strokeWidth={1.75} />
                         <div className="flex-1 min-w-0">
@@ -178,7 +189,7 @@ export function ManageView({
         {history.length === 0 ? (
           <p className="text-sm text-text-muted">{t("emptyHistory")}</p>
         ) : (
-          <div className="flex flex-col gap-1 max-h-60 overflow-y-auto">
+          <div className="flex flex-col gap-1 max-h-60 overflow-y-auto overscroll-contain">
             {history.map(h => (
               <div key={h.id} className="text-xs text-text-muted py-1 border-b border-border/50">
                 <span className="font-bold text-text">{h.item?.title || `#${h.itemId}`}</span>

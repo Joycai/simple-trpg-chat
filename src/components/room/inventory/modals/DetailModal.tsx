@@ -68,7 +68,7 @@ export function DetailModal({
   return (
     <>
     <OverlayShell portal onClose={onClose} layerClassName="z-[60]" scrimClassName="bg-scrim/50" rootClassName="p-4"
-      panelClassName="bg-surface rounded-theme theme-border p-6 max-w-lg w-full max-h-[88vh] overflow-y-auto shadow-2xl border border-border overlay-modal">
+      panelClassName="bg-surface rounded-theme theme-border p-6 max-w-lg w-full max-h-[88dvh] overflow-y-auto overscroll-contain shadow-2xl border border-border overlay-modal">
       {(close) => (
         <>
           {/* Type badge (+ category for item) ... source/relation badge + close */}
@@ -83,7 +83,7 @@ export function DetailModal({
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {type === "info" && (
-                <span className="inline-flex items-center text-xs font-bold px-3 py-1 rounded-full bg-ai text-white">{t(sourceKey[mSource], { host: hostLabel, player: playerLabel })}</span>
+                <span className="inline-flex items-center text-xs font-bold px-3 py-1 rounded-full bg-ai text-ai-foreground">{t(sourceKey[mSource], { host: hostLabel, player: playerLabel })}</span>
               )}
               {type === "character" && (
                 <span className={`inline-flex items-center text-xs font-bold px-3 py-1 rounded-full border ${relationBadgeClass[mRelation]}`}>{t(relationKey[mRelation])}</span>
@@ -130,7 +130,7 @@ export function DetailModal({
               </button>
             ) : (
               <div className="rounded-theme border border-border bg-surface-alt flex items-center justify-center h-44 mb-4"
-                style={{ backgroundImage: "repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0 14px, transparent 14px 28px)" }}>
+                style={{ backgroundImage: "repeating-linear-gradient(45deg, rgb(var(--theme-text) / 0.04) 0 14px, transparent 14px 28px)" }}>
                 <span className="text-text-dim text-sm bg-surface/60 px-3 py-1 rounded-theme">{type === "item" ? t("itemPhoto") : t("evidencePhoto")}</span>
               </div>
             )
@@ -182,7 +182,7 @@ export function DetailModal({
           {isHost && timeline.length > 0 && (
             <div className="mt-3">
               <h4 className="text-[11px] text-text-dim font-bold uppercase tracking-wider mb-2">{t("distributeHistory")}</h4>
-              <div className="flex flex-col gap-1.5 max-h-44 overflow-y-auto rounded-theme border border-border bg-surface-alt/40 p-2.5">
+              <div className="flex flex-col gap-1.5 max-h-44 overflow-y-auto overscroll-contain rounded-theme border border-border bg-surface-alt/40 p-2.5">
                 {timeline.map(h => (
                   <div key={h.id} className="flex items-center gap-2 text-xs">
                     <span className={`shrink-0 w-1.5 h-1.5 rounded-full ${h.action === "shared" ? "bg-accent" : "bg-success"}`} />

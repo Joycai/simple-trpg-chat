@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { createInventoryItemAction, updateInventoryItemAction, distributeItemAction, getRoomItems, getDistributionHistory, getMyInventory, shareItemAction, markInventoryViewedAction, deleteInventoryItemAction } from "@/app/actions/inventory";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useOverlayTransition } from "@/lib/ui/useOverlayTransition";
+import { useModalFocus } from "@/lib/ui/useModalFocus";
 import { BackpackSkeleton, ManageSkeleton } from "./InventorySkeletons";
 import { ManageView } from "./ManageView";
 import { BackpackView } from "./BackpackView";
@@ -36,6 +37,12 @@ export function InventoryPanel({ roomId, userId, isHost, hostId, players, onClos
   const tCommon = useTranslations("common");
   const hostLabel = useHostLabel();
   const { close, panelRef, backdropRef, panelClass, afterEnter } = useOverlayTransition(onClose, "drawer");
+  const focusRef = useRef<HTMLDivElement | null>(null);
+  const attachPanel = useCallback((node: HTMLDivElement | null) => {
+    focusRef.current = node;
+    panelRef(node);
+  }, [panelRef]);
+  useModalFocus(focusRef);
 
   // Each entry point (背包 / 道具管理) opens a fixed view; the manage view requires host.
   const tab = view === "manage" && isHost ? "manage" : "backpack";
@@ -393,15 +400,21 @@ export function InventoryPanel({ roomId, userId, isHost, hostId, players, onClos
   // the same set. Passing the whole backpack keeps both in one place.
 
   return (
-    <div className="fixed inset-0 z-50 flex font-theme" onClick={close}>
+    <div className="fixed inset-0 z-50 h-dvh flex font-theme" onClick={close}>
       <div ref={backdropRef} className="absolute inset-0 bg-scrim/30" />
       {/* Flex column rather than one scrolling block with a sticky header (the
           shape CharacterPanel / NotebookPanel already use): it gives the body a
           definite height, which is what lets the backpack's category rail — and
           its divider — run the full height of the drawer. */}
-      <div ref={panelRef} className={`relative ml-auto w-full sm:w-[36rem] bg-surface border-l border-border shadow-2xl h-full flex flex-col overflow-hidden ${panelClass}`} onClick={e => e.stopPropagation()}>
+      <div
+        ref={attachPanel}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={tab === "manage" ? t("tabManage") : t("tabBackpack")}
+        className={`relative ml-auto w-full sm:w-[36rem] bg-surface border-l border-border shadow-2xl h-full flex flex-col overflow-hidden ${panelClass}`} onClick={e => e.stopPropagation()}>
         {/* Header */}
-        <div className="shrink-0 bg-surface border-b border-border px-6 py-5 flex justify-between items-center gap-3">
+        <div className="shrink-0 bg-surface border-b border-border px-6 pb-5 pt-[max(1rem,env(safe-area-inset-top))] flex justify-between items-center gap-3">
           <h3 className="font-bold text-text text-xl font-theme-display flex items-center gap-2.5 min-w-0">
             <Icons.Package className="w-5 h-5 shrink-0 text-accent" />
             <span className="truncate">{tab === "manage" ? t("tabManage") : t("tabBackpack")}</span>
@@ -420,7 +433,7 @@ export function InventoryPanel({ roomId, userId, isHost, hostId, players, onClos
           </div>
         )}
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-6">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {/* Opacity only, no rise: the skeletons are shape-matched to the real
               layouts precisely so nothing moves on the swap, and a translate
               would put the jump back. The wrapper mounts when `loading` flips

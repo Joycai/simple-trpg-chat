@@ -63,7 +63,7 @@ export function RoomHotkeyHelp({ isHost, onClose }: RoomHotkeyHelpProps) {
             </button>
           </div>
 
-          <div className="p-3 overflow-y-auto">
+          <div className="p-3 overflow-y-auto overscroll-contain">
             <p className="px-3 pb-2 text-[11px] font-bold text-text-dim uppercase tracking-wider select-none">
               {t("sectionPanels")}
             </p>

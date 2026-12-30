@@ -95,7 +95,7 @@ export function NotebookEditor({ note, categories, entities, dirtyRef, onCancel,
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 flex flex-col px-4 sm:px-6 py-4 gap-3 overflow-y-auto">
+      <div className="flex-1 min-h-0 flex flex-col px-4 sm:px-6 py-4 gap-3 overflow-y-auto overscroll-contain">
         {/* Title */}
         <input
           value={title}
@@ -141,7 +141,7 @@ export function NotebookEditor({ note, categories, entities, dirtyRef, onCancel,
         </div>
 
         {/* Toolbar */}
-        <div className="flex items-center gap-0.5 border-y border-border py-1.5">
+        <div className="flex flex-wrap items-center gap-0.5 border-y border-border py-1.5">
           <button onClick={() => applyLinePrefix("## ")} className={toolBtn} title={t("toolHeading")}><Icons.Heading2 className="w-4 h-4" /></button>
           <button onClick={() => applyWrap("**", "**")} className={toolBtn} title={t("toolBold")}><Icons.Bold className="w-4 h-4" /></button>
           <button onClick={() => applyWrap("*", "*")} className={toolBtn} title={t("toolItalic")}><Icons.Italic className="w-4 h-4" /></button>
@@ -151,7 +151,7 @@ export function NotebookEditor({ note, categories, entities, dirtyRef, onCancel,
           <button onClick={() => applyWrap("[", "](url)", t("toolLinkText"))} className={toolBtn} title={t("toolLink")}><Icons.Link2 className="w-4 h-4" /></button>
           <span className="w-px h-4 bg-border mx-1" aria-hidden />
           <button onClick={startMention} className={`${toolBtn} text-accent hover:text-accent`} title={t("toolMention")}><Icons.AtSign className="w-4 h-4" /></button>
-          <span className="ml-auto flex items-center gap-2 pr-1 text-xs font-theme-mono select-none">
+          <span className="ml-auto flex items-center gap-2 pr-1 text-xs whitespace-nowrap font-theme-mono select-none">
             <span className={content.length > NOTE_CONTENT_MAX * 0.9 ? "text-warning" : "text-text-dim"}>
               {content.length} / {NOTE_CONTENT_MAX}
             </span>

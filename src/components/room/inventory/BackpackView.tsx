@@ -57,7 +57,7 @@ export function BackpackView({ items, filterType, onFilterChange, userId, onSele
       {/* Category rail — icon over label over count. `sm:min-h-full` on the row
           (plus the flex default stretch) runs the divider the full height of
           the drawer body instead of stopping under the last entry. */}
-      <div className="flex sm:flex-col gap-1.5 shrink-0 sm:w-24 overflow-x-auto sm:overflow-x-visible scrollbar-none border-b sm:border-b-0 sm:border-r border-border pb-2 sm:pb-0 sm:pr-3">
+      <div className="flex sm:flex-col gap-1.5 shrink-0 sm:w-24 overflow-x-auto sm:overflow-x-visible no-scrollbar border-b sm:border-b-0 sm:border-r border-border pb-2 sm:pb-0 sm:pr-3">
         {categories.map(({ key, label, Icon }) => {
           const active = filterType === key;
           return (
@@ -159,7 +159,7 @@ export function BackpackView({ items, filterType, onFilterChange, userId, onSele
                           {t("badgeUpdated")}
                         </span>
                       ) : fresh ? (
-                        <span title={t("badgeNewTitle")} className="shrink-0 bg-danger text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                        <span title={t("badgeNewTitle")} className="shrink-0 bg-danger text-danger-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">
                           {t("badgeNew")}
                         </span>
                       ) : null}
