@@ -1,182 +1,243 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { LayoutDashboard, Users, Settings, LogOut, BarChart3, Cpu, Menu, X, Home, Images } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+  ArrowLeft, BarChart3, Cpu, Home, Images, LayoutDashboard, LogOut,
+  MoreHorizontal, Settings, Shield, Users, X, type LucideIcon,
+} from "lucide-react";
+import { LocaleToggle } from "@/components/shared/LocaleToggle";
+import { OverlayShell } from "@/components/shared/OverlayShell";
+import { ThemeModeSwitcher } from "@/components/theme/ThemeModeSwitcher";
 
 interface AdminSidebarProps {
   onLogout: () => Promise<void>;
   siteName: string;
   version: string;
+  userName?: string;
 }
 
-export function AdminSidebar({ onLogout, siteName, version }: AdminSidebarProps) {
+const groups = [
+  { title: "sectionOverview", items: [
+    { href: "/admin", icon: LayoutDashboard, label: "dashboard", short: "navDashboardShort" },
+  ] },
+  { title: "sectionOperations", items: [
+    { href: "/admin/users", icon: Users, label: "userManagement", short: "navUsersShort" },
+    { href: "/admin/rooms", icon: Home, label: "roomManagement", short: "navRoomsShort" },
+  ] },
+  { title: "sectionAiAndMedia", items: [
+    { href: "/admin/ai", icon: Cpu, label: "aiFeatures", short: "navAiShort" },
+    { href: "/admin/usage", icon: BarChart3, label: "tokenUsage" },
+    { href: "/admin/images", icon: Images, label: "imageCache" },
+  ] },
+  { title: "sectionSystem", items: [
+    { href: "/admin/config", icon: Settings, label: "systemConfig" },
+  ] },
+] as const;
+
+type NavItem = (typeof groups)[number]["items"][number];
+const routes = groups.flatMap<NavItem>((group) => group.items);
+const tabs = routes.filter((item) => "short" in item);
+const moreRoutes = routes.filter((item) => !("short" in item));
+
+function SidebarLink({ item, active, close }: { item: NavItem; active: boolean; close?: () => void }) {
   const t = useTranslations("admin");
-  const pathname = usePathname();
-  const [isOpen, setIsOpen] = useState(false);
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      onNavigate={close}
+      aria-current={active ? "page" : undefined}
+      className={`relative flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-theme border text-sm transition-[color,background-color,border-color,transform] active:scale-[0.98] ${
+        active
+          ? "bg-primary/10 text-primary border-primary/35 font-semibold"
+          : "text-text-muted border-transparent hover:text-text hover:bg-surface-alt"
+      }`}
+    >
+      {active && <span className="absolute left-0 w-1 h-5 rounded-full bg-primary" />}
+      <Icon className="size-4 shrink-0" aria-hidden />
+      {t(item.label)}
+    </Link>
+  );
+}
 
-  const toggleSidebar = () => setIsOpen(!isOpen);
-  const closeSidebar = () => setIsOpen(false);
+function tabClass(active: boolean) {
+  return `relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-theme text-[11px] transition-[color,transform] active:scale-95 ${
+    active ? "text-primary font-semibold" : "text-text-muted hover:text-text"
+  }`;
+}
 
+function TabContent({ icon: Icon, active, label }: { icon: LucideIcon; active: boolean; label: string }) {
   return (
     <>
-      {/* Mobile Top Header */}
-      <header className="md:hidden flex h-14 bg-surface border-b border-border items-center justify-between px-4 shrink-0 z-20 w-full">
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={toggleSidebar}
-            className="p-1.5 rounded-lg hover:bg-surface-alt text-text-muted hover:text-text transition-colors"
-            aria-label="Toggle Menu"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <span className="font-bold text-text text-sm">
-            {t("sidebarTitle")}
-          </span>
-        </div>
-        <div className="flex items-center gap-2 text-xs text-text-dim">
-          <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
-          {t("systemRunning").replace("System", "").trim()}
-        </div>
-      </header>
-
-      {/* Backdrop overlay for mobile drawer */}
-      {isOpen && (
-        <div
-          onClick={closeSidebar}
-          className="fixed inset-0 bg-scrim/40 z-30 md:hidden transition-opacity"
-        />
-      )}
-
-      {/* Sidebar Navigation */}
-      <aside
-        className={`fixed md:relative inset-y-0 left-0 z-40 md:z-auto w-56 bg-surface border-r border-border shrink-0 flex flex-col transition-transform duration-300 ease-in-out md:translate-x-0 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        {/* Header inside Sidebar (primarily for desktop or mobile close button) */}
-        <div className="px-5 py-5 border-b border-border flex items-center justify-between">
-          <div className="min-w-0">
-            <h2 className="text-xl font-bold text-text tracking-wide font-theme-display">
-              {t("sidebarTitle")}
-            </h2>
-            <p className="text-[10px] text-text-dim mt-1 uppercase tracking-widest truncate">{siteName} · TRPG</p>
-          </div>
-          <button
-            onClick={closeSidebar}
-            className="md:hidden p-1.5 rounded-lg hover:bg-surface-alt text-text-muted hover:text-text transition-colors"
-            aria-label="Close Menu"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Links Navigation */}
-        <nav className="flex-1 py-4 flex flex-col gap-1 px-3">
-          <p className="text-[10px] text-text-dim uppercase tracking-widest px-2 mb-1">{t("sectionManagement")}</p>
-          
-          <SidebarLink
-            href="/admin"
-            icon={<LayoutDashboard className="w-4 h-4" />}
-            label={t("dashboard")}
-            active={pathname === "/admin"}
-            onClick={closeSidebar}
-          />
-          <SidebarLink
-            href="/admin/users"
-            icon={<Users className="w-4 h-4" />}
-            label={t("userManagement")}
-            active={pathname === "/admin/users"}
-            onClick={closeSidebar}
-          />
-          <SidebarLink
-            href="/admin/rooms"
-            icon={<Home className="w-4 h-4" />}
-            label={t("roomManagement")}
-            active={pathname === "/admin/rooms"}
-            onClick={closeSidebar}
-          />
-          <SidebarLink
-            href="/admin/images"
-            icon={<Images className="w-4 h-4" />}
-            label={t("imageCache")}
-            active={pathname === "/admin/images"}
-            onClick={closeSidebar}
-          />
-          <SidebarLink
-            href="/admin/ai"
-            icon={<Cpu className="w-4 h-4" />}
-            label={t("aiFeatures")}
-            active={pathname === "/admin/ai"}
-            onClick={closeSidebar}
-          />
-          <SidebarLink
-            href="/admin/usage"
-            icon={<BarChart3 className="w-4.5 h-4.5" />}
-            label={t("tokenUsage")}
-            active={pathname === "/admin/usage"}
-            onClick={closeSidebar}
-            isSub={true}
-          />
-          <SidebarLink
-            href="/admin/config"
-            icon={<Settings className="w-4 h-4" />}
-            label={t("systemConfig")}
-            active={pathname === "/admin/config"}
-            onClick={closeSidebar}
-          />
-
-          <div className="border-t border-border my-3" />
-          
-          <form action={onLogout}>
-            <button
-              type="submit"
-              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-theme text-sm text-text-muted hover:bg-danger/10 transition-colors duration-200 text-left cursor-pointer group"
-            >
-              <LogOut className="w-4 h-4 text-danger" />
-              <span className="font-medium group-hover:text-danger transition-colors">{t("logout")}</span>
-            </button>
-          </form>
-        </nav>
-
-        {/* Footer info inside Sidebar */}
-        <div className="px-4 py-3 border-t border-border flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs text-text-dim">
-            <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
-            {t("systemRunning")}
-          </div>
-          <span className="text-[10px] text-text-dim/70">v{version}</span>
-        </div>
-      </aside>
+      {active && <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-primary" />}
+      <Icon className="size-5" aria-hidden />
+      {label}
     </>
   );
 }
 
-interface SidebarLinkProps {
-  href: string;
-  icon: ReactNode;
-  label: string;
-  active: boolean;
-  onClick?: () => void;
-  isSub?: boolean;
+function Utilities({ onLogout, version, userName, close }: Omit<AdminSidebarProps, "siteName"> & { close?: () => void }) {
+  const t = useTranslations("admin");
+  return (
+    <div className="border-t border-border p-3 space-y-2.5">
+      {userName && <p className="truncate text-xs text-text-muted" title={userName}>{userName}</p>}
+      <Link
+        href="/"
+        onNavigate={close}
+        className="flex w-full items-center justify-center gap-2 min-h-[44px] md:min-h-10 rounded-theme border border-border bg-surface-alt/70 text-sm font-medium text-text-muted hover:bg-surface-alt hover:text-text transition-colors"
+      >
+        <ArrowLeft className="size-4" aria-hidden />
+        {t("backToLobby")}
+      </Link>
+      <div className="flex items-center gap-2">
+        <ThemeModeSwitcher />
+        <LocaleToggle compact />
+        <form action={onLogout} className="flex-1">
+          <button
+            type="submit"
+            className="flex items-center justify-center gap-1.5 w-full min-h-[44px] md:min-h-9 rounded-theme text-xs font-medium text-text-muted hover:text-danger hover:bg-danger/10 transition-colors cursor-pointer"
+          >
+            <LogOut className="size-4 text-danger" aria-hidden />
+            {t("logout")}
+          </button>
+        </form>
+      </div>
+      <div className="flex items-center justify-between gap-2 text-xs text-text-dim">
+        <span className="inline-flex items-center gap-2">
+          <span className="size-2 rounded-full bg-success motion-safe:animate-pulse" />
+          {t("systemRunning")}
+        </span>
+        <span className="font-theme-mono tabular-nums">v{version}</span>
+      </div>
+    </div>
+  );
 }
 
-function SidebarLink({ href, icon, label, active, onClick, isSub }: SidebarLinkProps) {
+export function AdminSidebar({ siteName, ...utilities }: AdminSidebarProps) {
+  const t = useTranslations("admin");
+  const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const current = routes.find((item) => item.href === pathname) ?? routes[0];
+  const CurrentIcon = current.icon;
+  const moreCurrent = moreRoutes.some((item) => item.href === pathname);
+  const moreActive = moreOpen || moreCurrent;
+
+  // A portaled drawer would otherwise keep trapping focus after a desktop resize.
+  useEffect(() => {
+    if (!moreOpen) return;
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const dismiss = () => setMoreOpen(false);
+    desktop.addEventListener("change", dismiss);
+    window.addEventListener("popstate", dismiss);
+    return () => {
+      desktop.removeEventListener("change", dismiss);
+      window.removeEventListener("popstate", dismiss);
+    };
+  }, [moreOpen]);
+
   return (
-    <Link
-      href={href}
-      onClick={onClick}
-      className={`flex items-center gap-2.5 py-2.5 rounded-theme border transition-[color,background-color,border-color,box-shadow] duration-200 ${
-        active
-          ? "bg-primary/10 text-primary font-bold border-primary/40 shadow-[var(--theme-glow)]"
-          : "text-text-muted border-transparent hover:text-text hover:bg-surface-alt"
-      } ${isSub ? "pl-9 pr-3 text-xs" : "px-3 text-sm"}`}
-    >
-      <span className={`flex items-center justify-center ${isSub ? "w-4.5 h-4.5" : "w-5 h-5"}`}>{icon}</span>
-      <span className={isSub ? "font-normal" : "font-medium"}>{label}</span>
-    </Link>
+    <>
+      <aside className="hidden md:flex md:w-60 lg:w-64 bg-surface border-r border-border shrink-0 flex-col">
+        <div className="flex items-center gap-3 px-5 py-5 border-b border-border">
+          <span className="flex items-center justify-center shrink-0 w-9 h-9 rounded-theme border border-primary/40 bg-primary/10 text-primary">
+            <Shield className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-text font-theme-display">{t("sidebarTitle")}</h2>
+            <p className="text-xs text-text-dim truncate" title={siteName}>{siteName}</p>
+          </div>
+        </div>
+        <nav aria-label={t("sidebarTitle")} className="flex-1 overflow-y-auto overscroll-contain py-4 px-3 space-y-5">
+          {groups.map(({ title, items }) => (
+            <div key={title} className="space-y-1">
+              <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-text-dim">{t(title)}</p>
+              {items.map((item) => (
+                <SidebarLink key={item.href} item={item} active={pathname === item.href} />
+              ))}
+            </div>
+          ))}
+        </nav>
+        <Utilities {...utilities} />
+      </aside>
+
+      <header className="md:hidden sticky top-0 z-20 bg-header-bg/95 backdrop-blur-sm border-b border-header-border pt-[env(safe-area-inset-top)] shrink-0">
+        <div className="h-14 px-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0 text-sm font-semibold text-text">
+            <CurrentIcon className="size-5 shrink-0 text-primary" aria-hidden />
+            <span className="truncate">{t(current.label)}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link href="/" className="min-h-[36px] px-2.5 rounded-theme border border-border bg-surface-alt/70 text-xs font-medium text-text-muted hover:text-text inline-flex items-center gap-1.5">
+              <ArrowLeft className="size-3.5" aria-hidden />
+              {t("backToLobby")}
+            </Link>
+            <span role="img" title={t("systemRunning")} aria-label={t("systemRunning")} className="size-2 rounded-full bg-success motion-safe:animate-pulse" />
+          </div>
+        </div>
+      </header>
+
+      <div className="md:hidden fixed inset-x-0 bottom-0 z-30 bg-header-bg/95 backdrop-blur-md border-t border-header-border pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label={t("sidebarTitle")} className="grid grid-cols-5 h-14 px-1">
+          {tabs.map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link key={item.href} href={item.href} className={tabClass(active)} aria-current={active ? "page" : undefined}>
+                <TabContent icon={item.icon} label={t(item.short)} active={active} />
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-expanded={moreOpen}
+            aria-haspopup="dialog"
+            aria-current={moreCurrent ? "page" : undefined}
+            className={tabClass(moreActive)}
+          >
+            <TabContent icon={MoreHorizontal} label={t("navMoreShort")} active={moreActive} />
+          </button>
+        </nav>
+      </div>
+
+      {moreOpen && (
+        <OverlayShell
+          portal
+          variant="drawer"
+          ariaLabel={t("moreMenuTitle")}
+          onClose={() => setMoreOpen(false)}
+          panelClassName="w-[min(20rem,86vw)] h-full bg-surface border-l border-border shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+        >
+          {(close) => (
+            <>
+              <div className="flex items-start justify-between gap-3 p-4 border-b border-border">
+                <div>
+                  <h2 className="text-lg font-bold text-text font-theme-display">{t("moreMenuTitle")}</h2>
+                  <p className="mt-1 text-xs text-text-muted">{t("moreMenuDesc")}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={t("closeNavMenu")}
+                  onClick={close}
+                  className="min-w-[40px] min-h-[40px] grid place-items-center rounded-theme text-text-muted hover:bg-surface-alt hover:text-text"
+                >
+                  <X className="size-5" aria-hidden />
+                </button>
+              </div>
+              <div className="flex flex-col flex-1 overflow-y-auto overscroll-contain">
+                <nav aria-label={t("navMore")} className="flex-1 p-3 space-y-1">
+                  {moreRoutes.map((item) => (
+                    <SidebarLink key={item.href} item={item} active={pathname === item.href} close={close} />
+                  ))}
+                </nav>
+                <Utilities {...utilities} close={close} />
+              </div>
+            </>
+          )}
+        </OverlayShell>
+      )}
+    </>
   );
 }

@@ -39,18 +39,22 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <>
       <AdminThemeSetter theme={siteTheme as ThemeId} />
-      <div className="flex flex-col md:flex-row h-screen bg-bg overflow-hidden">
-        {/* Responsive Sidebar */}
-        <AdminSidebar onLogout={handleLogout} siteName={siteName} version={APP_VERSION} />
-
-        {/* Main Content */}
-        <main className="flex-1 overflow-y-auto bg-surface-alt flex flex-col">
-          <div className="flex-1">{children}</div>
-          {hasFiling && (
-            <footer className="py-3 px-4 border-t border-border">
-              <FilingFooter icp={icp} icpUrl={icpUrl} policeIcon={policeIcon} policeHtml={policeHtml} />
-            </footer>
-          )}
+      <div className="flex flex-col md:flex-row h-[100dvh] bg-bg overflow-hidden">
+        <AdminSidebar
+          onLogout={handleLogout}
+          siteName={siteName}
+          version={APP_VERSION}
+          userName={session.user.name || session.user.username}
+        />
+        <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain bg-bg flex flex-col scroll-pb-24 md:scroll-pb-6">
+          <div className="flex-1 flex flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0">
+            <div className="flex-1">{children}</div>
+            {hasFiling && (
+              <footer className="py-3 px-4 border-t border-border">
+                <FilingFooter icp={icp} icpUrl={icpUrl} policeIcon={policeIcon} policeHtml={policeHtml} />
+              </footer>
+            )}
+          </div>
         </main>
       </div>
     </>
