@@ -1,435 +1,298 @@
 "use client";
 
-import { useState, useRef } from "react";
-import { createRoomAction, joinRoomAction } from "@/app/actions/room";
-import { ROOM_NAME_MAX_LENGTH } from "@/lib/room/limits";
-import { useLocale, useTranslations } from "next-intl";
-import { THEME_LIST, getThemeName } from "@/themes/types";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useTranslations } from "next-intl";
+import {
+  useHostLabelResolver,
+  usePlayerLabelResolver,
+  useRuleLabelResolver,
+} from "@/components/shared/host-label";
 import { Icons } from "@/components/shared/icons";
-import { OverlayShell } from "@/components/shared/OverlayShell";
-import { Notice } from "@/components/shared/Notice";
-import { ThemedSelect } from "@/components/shared/ThemedSelect";
-import { RuleTemplateSelect } from "@/components/shared/RuleTemplateSelect";
-import Link from "next/link";
-import { DEFAULT_RULE_ID } from "@/lib/rules";
-import { useHostLabelResolver, usePlayerLabelResolver, useRuleLabelResolver } from "@/components/shared/host-label";
 import { PaneTransition } from "@/components/shared/PaneTransition";
-
-/** Shared input/select styling for the create-room modal (rainglass spec). */
-const FIELD_CLS =
-  "w-full px-3 py-2.5 bg-input-bg border border-input-border rounded-theme outline-none text-sm text-text placeholder:text-text-dim focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary transition";
-
-interface Room {
-  id: number;
-  name: string;
-  hostId: number;
-  secretKey: string;
-  status: string;
-  createdAt: string;
-}
+import {
+  filterLobbyRooms,
+  getLobbyCounts,
+  partitionLobbyRooms,
+  type LobbyFilter,
+  type LobbyRoom,
+} from "@/lib/lobby/rooms";
+import { CreateRoomModal } from "./CreateRoomModal";
+import { RoomCard } from "./RoomCard";
 
 interface LobbyClientProps {
-  rooms: Room[];
-  joinedRoomIds: Set<number>;
-  memberCounts: Record<number, number>;
+  rooms: LobbyRoom[];
   isHost: boolean;
-  userId: number;
 }
 
-export function LobbyClient({ rooms, joinedRoomIds, memberCounts, isHost, userId }: LobbyClientProps) {
+export function LobbyClient({ rooms, isHost }: LobbyClientProps) {
   const t = useTranslations("lobby");
-  // Room cards label the owner and the member count with whatever that room's
-  // rule template calls the host (KP / DM / 经理 / 主持人) and the players
-  // (调查员 / 冒险者 / 特工 / …), so the lobby matches the room itself.
   const hostLabelOf = useHostLabelResolver();
   const playerLabelOf = usePlayerLabelResolver();
-  // Room card system badge — resolves any room's rule to its own label instead
-  // of hardcoding a single rule id.
   const ruleLabelOf = useRuleLabelResolver();
-  const tc = useTranslations("createRoom");
-  const locale = useLocale();
   const [showCreate, setShowCreate] = useState(false);
   const [joinRoomId, setJoinRoomId] = useState<number | null>(null);
-  const [joinKey, setJoinKey] = useState("");
-  const [error, setError] = useState("");
-  const [createError, setCreateError] = useState("");
-  const [createdKey, setCreatedKey] = useState<string | null>(null);
-  const [copyMsg, setCopyMsg] = useState("");
-  const [createRuleTemplate, setCreateRuleTemplate] = useState<string>(DEFAULT_RULE_ID);
-  const keyInputRef = useRef<HTMLInputElement>(null);
+  const [filter, setFilter] = useState<LobbyFilter>("all");
+  const [query, setQuery] = useState("");
+  const [ruleFilter, setRuleFilter] = useState("all");
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const copyKey = (key: string) => {
-    navigator.clipboard.writeText(key);
-    setCopyMsg(tc("copiedToClipboard"));
-    window.setTimeout(() => setCopyMsg(""), 2000);
-  };
+  const counts = useMemo(() => getLobbyCounts(rooms), [rooms]);
+  const tabs = useMemo(() => isHost ? ([
+    ["all", t("filterAll"), counts.all],
+    ["mine", t("filterMine"), counts.mine],
+    ["joined", t("filterJoined"), counts.joined],
+  ] as const) : ([
+    ["all", t("filterAll"), counts.all],
+    ["joined", t("filterJoined"), counts.joined],
+  ] as const), [isHost, t, counts]);
+  const effectiveFilter = !isHost && filter === "mine" ? "all" : filter;
+  const tabIndex = tabs.findIndex(([key]) => key === effectiveFilter);
+  const presentRules = useMemo(() => [...new Set(rooms.map((room) => room.ruleTemplate))], [rooms]);
+  const filteredRooms = useMemo(
+    () => filterLobbyRooms(rooms, { filter: effectiveFilter, query, ruleFilter }),
+    [rooms, effectiveFilter, query, ruleFilter],
+  );
+  const { myRooms, discoverRooms } = useMemo(() => partitionLobbyRooms(filteredRooms), [filteredRooms]);
+  const hasActiveFilters = query.trim().length > 0 || ruleFilter !== "all";
 
-  const generateRandomKey = () => {
-    const arr = new Uint8Array(8);
-    crypto.getRandomValues(arr);
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    const key = Array.from(arr, b => chars[b % chars.length]).join("");
-    if (keyInputRef.current) {
-      keyInputRef.current.value = key;
-      keyInputRef.current.focus();
+  function selectTab(key: LobbyFilter) {
+    setFilter(key);
+    setJoinRoomId(null);
+  }
+
+  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>) {
+    let next: number;
+    switch (event.key) {
+      case "ArrowLeft": next = (tabIndex + tabs.length - 1) % tabs.length; break;
+      case "ArrowRight": next = (tabIndex + 1) % tabs.length; break;
+      case "Home": next = 0; break;
+      case "End": next = tabs.length - 1; break;
+      default: return;
     }
-  };
-  const [filter, setFilter] = useState<"all" | "mine" | "joined">("all");
+    event.preventDefault();
+    selectTab(tabs[next][0]);
+    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  }
 
-  const filteredRooms = rooms.filter((room) => {
-    if (filter === "mine") return room.hostId === userId;
-    if (filter === "joined") return joinedRoomIds.has(room.id) && room.hostId !== userId;
-    return true; // all
-  });
+  function renderGrid(list: LobbyRoom[]) {
+    return (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {list.map((room) => (
+          <RoomCard
+            key={room.id}
+            room={room}
+            isJoinOpen={joinRoomId === room.id}
+            onOpenJoin={() => setJoinRoomId(room.id)}
+            onCloseJoin={() => setJoinRoomId((id) => id === room.id ? null : id)}
+            hostLabel={hostLabelOf(room.ruleTemplate)}
+            playerLabel={playerLabelOf(room.ruleTemplate)}
+            ruleLabel={ruleLabelOf(room.ruleTemplate)}
+          />
+        ))}
+      </div>
+    );
+  }
 
-  const tabIndex = filter === "all" ? 0 : filter === "mine" ? 1 : 2;
+  function renderSection(title: string, list: LobbyRoom[]) {
+    return (
+      <section>
+        <h3 className="text-sm font-semibold text-text-muted flex items-center gap-2 mb-3">
+          {title}
+          <span className="text-[11px] font-theme-mono tabular-nums px-2 py-0.5 rounded-full bg-surface-alt text-text-dim">
+            {list.length}
+          </span>
+        </h3>
+        {renderGrid(list)}
+      </section>
+    );
+  }
 
-  const handleJoin = async (formData: FormData) => {
-    setError("");
-    const result = await joinRoomAction(formData);
-    if (result.success) {
-      setJoinRoomId(null);
-      setJoinKey("");
-    } else {
-      setError(result.error || t("joinFailed"));
-    }
-  };
+  function renderEmptyState() {
+    const [Icon, title] = hasActiveFilters
+      ? [Icons.Search, t("noSearchResults")]
+      : effectiveFilter === "mine"
+        ? [Icons.Home, t("noOwnRooms")]
+        : effectiveFilter === "joined"
+          ? [Icons.Key, t("noJoinedRooms")]
+          : [Icons.Dices, t("noRooms")];
+    const hint = hasActiveFilters
+      ? t("noSearchResultsHint")
+      : rooms.length === 0 && isHost ? t("noRoomsHint") : null;
 
-  return (
-    <div className="flex flex-col gap-8">
-      {/* Title row */}
-      <div className="flex justify-between items-center">
-        <h2 className="text-3xl sm:text-4xl font-bold text-text font-theme-display">{t("title")}</h2>
-        {isHost && (
+    return (
+      <div className="bg-surface/60 border border-dashed border-border rounded-theme py-14 px-6 text-center flex flex-col items-center gap-3">
+        <div className="w-12 h-12 rounded-full bg-surface-alt grid place-items-center text-text-muted">
+          <Icon className="w-6 h-6" />
+        </div>
+        <p className="text-base font-semibold text-text">{title}</p>
+        {hint && <p className="text-sm text-text-muted">{hint}</p>}
+        {hasActiveFilters || effectiveFilter !== "all" ? (
           <button
-            onClick={() => setShowCreate(true)}
-            className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary-hover text-primary-foreground px-4 py-2.5 rounded-theme font-bold transition shadow-[var(--theme-glow)]"
+            type="button"
+            onClick={() => {
+              if (hasActiveFilters) {
+                setQuery("");
+                setRuleFilter("all");
+              } else {
+                selectTab("all");
+              }
+            }}
+            className="min-h-[44px] px-4 rounded-theme border border-border bg-surface text-text hover:bg-surface-alt text-sm font-medium transition-[background-color,transform] active:scale-[0.97] cursor-pointer"
           >
-            <Icons.Plus className="w-4 h-4" />
+            {hasActiveFilters ? t("clearFilters") : t("viewAllRooms")}
+          </button>
+        ) : isHost && (
+          <button
+            type="button"
+            onClick={() => setShowCreate(true)}
+            className="btn-primary min-h-[44px] px-4 rounded-theme bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-sm transition-[background-color,filter,transform] active:scale-[0.97] cursor-pointer"
+          >
             {t("createRoom")}
           </button>
         )}
       </div>
+    );
+  }
 
-      {/* Create room dialog (modal — matches the room's overlay animations) */}
-      {showCreate && (
-        <OverlayShell
-          onClose={() => { setShowCreate(false); setCreatedKey(null); setCreateError(""); }}
-          panelClassName="bg-surface rounded-theme theme-border shadow-2xl border border-border w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto p-6 sm:p-8"
-        >
-          {(close) => (createdKey ? (
-            /* Show key confirmation after creation */
-            <div>
-              <h3 className="font-bold text-xl mb-3 text-accent">{tc("created")}</h3>
-              <div className="bg-surface-alt rounded-theme p-4 border border-border space-y-3">
-                <div>
-                  <span className="text-sm text-text-muted">{tc("keyCopied")}</span>
-                  <div className="mt-1 flex gap-2">
-                    <code className="flex-1 block bg-bg border border-border rounded-theme p-2 font-mono font-bold text-lg text-center tracking-widest text-accent select-all">
-                      {createdKey}
-                    </code>
-                    <button
-                      onClick={() => copyKey(createdKey)}
-                      className="inline-flex items-center gap-1.5 bg-accent/10 hover:bg-accent/20 border border-accent/40 text-accent px-4 py-2 rounded-theme font-bold text-sm transition"
-                      title={tc("copyKey")}
-                    >
-                      <Icons.Copy className="w-4 h-4" />
-                      {tc("copyKey")}
-                    </button>
-                  </div>
-                </div>
-                <p className="text-sm text-accent">{tc("tip")}</p>
-              </div>
-              <button
-                onClick={close}
-                className="mt-4 w-full bg-success hover:brightness-110 text-white py-2.5 rounded-theme font-bold transition shadow-[0_0_14px_rgb(var(--theme-success)/0.35)]"
-              >
-                {tc("done")}
-              </button>
-            </div>
-          ) : (
-            <div>
-              <h3 className="font-bold text-2xl mb-5 bg-gradient-to-r from-success to-primary bg-clip-text text-transparent w-fit">{tc("title")}</h3>
-              <form
-                action={async (formData) => {
-                  setCreateError("");
-                  const result = await createRoomAction(formData);
-                  if (result.success && result.secretKey) {
-                    setCreatedKey(result.secretKey);
-                  } else if (result.error) {
-                    setCreateError(result.error);
-                  }
-                }}
-                className="flex flex-col gap-4"
-              >
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="roomName" className="text-xs text-text-muted font-medium">{tc("name")}</label>
-                  <input
-                    id="roomName"
-                    name="name"
-                    placeholder={tc("namePlaceholder")}
-                    required
-                    maxLength={ROOM_NAME_MAX_LENGTH}
-                    className={FIELD_CLS}
-                    autoFocus
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="roomKey" className="text-xs text-text-muted font-medium">{tc("key")}</label>
-                  <div className="flex gap-2">
-                    <input
-                      id="roomKey"
-                      name="key"
-                      type="text"
-                      ref={keyInputRef}
-                      placeholder={tc("keyPlaceholder")}
-                      required
-                      minLength={1}
-                      className={`${FIELD_CLS} flex-1 font-mono text-accent`}
-                    />
-                    <button
-                      type="button"
-                      onClick={generateRandomKey}
-                      className="flex items-center justify-center w-11 shrink-0 bg-accent/10 hover:bg-accent/20 border border-accent/40 rounded-theme text-accent transition"
-                      title={tc("randomKey")}
-                    >
-                      <Icons.Dices className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="roomTheme" className="text-xs text-text-muted font-medium">{tc("theme")}</label>
-                    <ThemedSelect id="roomTheme" name="theme" defaultValue="default">
-                      {THEME_LIST.map((tm) => (
-                        <option key={tm.id} value={tm.id}>
-                          {tm.icon ? `${tm.icon} ` : ""}{getThemeName(tm.id, locale)}
-                        </option>
-                      ))}
-                    </ThemedSelect>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="ruleTemplate" className="text-xs text-text-muted font-medium">{tc("ruleTemplate")}</label>
-                    {/* Options enumerate registered rule modules so new rules show up automatically. */}
-                    <RuleTemplateSelect
-                      id="ruleTemplate"
-                      name="ruleTemplate"
-                      value={createRuleTemplate}
-                      onChange={setCreateRuleTemplate}
-                      t={tc}
-                    />
-                  </div>
-                </div>
-                {createError && <Notice variant="error">{createError}</Notice>}
-                <div className="flex gap-2 justify-end items-center pt-2">
-                  <button
-                    type="button"
-                    onClick={close}
-                    className="px-4 py-2.5 text-text-muted hover:text-text transition"
-                  >
-                    {t("cancel")}
-                  </button>
-                  <button
-                    type="submit"
-                    className="bg-success hover:brightness-110 text-white px-6 py-2.5 rounded-theme font-bold transition shadow-[0_0_14px_rgb(var(--theme-success)/0.35)]"
-                  >
-                    {tc("submit")}
-                  </button>
-                </div>
-              </form>
-            </div>
-          ))}
-        </OverlayShell>
-      )}
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-2xl sm:text-3xl font-bold text-text font-theme-display">{t("title")}</h2>
+          <p className="text-xs sm:text-sm text-text-muted mt-1 tabular-nums">
+            {t("summary", { total: counts.all, joined: counts.myTotal })}
+          </p>
+        </div>
+        {isHost && (
+          <button
+            type="button"
+            onClick={() => setShowCreate(true)}
+            className="btn-primary inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 sm:px-5 rounded-theme bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-sm transition-[background-color,box-shadow,filter,transform] active:scale-[0.97] shadow-[var(--theme-glow)] cursor-pointer shrink-0"
+          >
+            <Icons.Plus className="w-4 h-4 shrink-0" />
+            <span>{t("createRoom")}</span>
+          </button>
+        )}
+      </div>
 
-      {/* Copy success toast */}
-      {copyMsg && <Notice variant="success">{copyMsg}</Notice>}
-
-      {/* Error */}
-      {error && (
-        <Notice variant="error">
-          <span className="flex items-center justify-between gap-2">
-            {error}
-            <button onClick={() => setError("")} className="font-bold text-text-muted hover:text-text">
-              ×
-            </button>
-          </span>
-        </Notice>
-      )}
-
-      {/* Filter tabs — base styling lives in globals.css (.filter-*),
-          per-theme overrides live in each theme's theme.css. */}
       {rooms.length > 0 && (
-        <>
-          <div className="filter-tabs-container relative flex border-b border-border">
-            {/* Sliding indicator */}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-border">
             <div
-              className="filter-indicator absolute bottom-0 left-0 h-[2px] rounded-full transition-transform duration-200 ease-[var(--ease-spring-snappy)]"
-              style={{
-                width: '33.33%',
-                transform: `translateX(${tabIndex * 100}%)`,
-              }}
-            />
-
-            {([
-              ["all", t("filterAll")],
-              ["mine", t("filterMine")],
-              ["joined", t("filterJoined")],
-            ] as const).map(([key, label]) => (
-              <button
-                key={key}
-                onClick={() => setFilter(key)}
-                className={`filter-tab flex-1 text-center px-3 py-3 text-sm font-medium transition-colors duration-200 ${
-                  filter === key
-                    ? "filter-tab-active"
-                    : "text-text-muted hover:text-text"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* Room list — re-animates on each filter-tab switch */}
-      <PaneTransition paneKey={filter}>
-      {filteredRooms.length === 0 ? (
-        <div className="text-center text-text-muted py-16">
-          <div className="mb-4 flex justify-center">
-            {filter === "mine" ? <Icons.Home className="w-10 h-10 text-text-muted" /> : filter === "joined" ? <Icons.Key className="w-10 h-10 text-text-muted" /> : <Icons.Dices className="w-10 h-10 text-text-muted" />}
-          </div>
-          <p>{filter === "mine" ? t("noOwnRooms") : filter === "joined" ? t("noJoinedRooms") : t("noRooms")}</p>
-        </div>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredRooms.map((room) => {
-            const isJoined = joinedRoomIds.has(room.id);
-            const isOwner = room.hostId === userId;
-
-            return (
+              role="tablist"
+              aria-label={t("roomsTablistLabel")}
+              className="filter-tabs-container relative flex w-full lg:w-auto lg:min-w-[340px]"
+            >
               <div
-                key={room.id}
-                className={`bg-surface rounded-theme theme-border shadow-sm border p-6 transition hover:shadow-md ${
-                  isJoined ? "border-primary/30 bg-surface-alt" : ""
-                }`}
-              >
-                <div className="flex justify-between items-start mb-3">
-                  <h3 className="font-bold text-text truncate">{room.name}</h3>
-                  <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                    {(() => {
-                      const rt = (room as { ruleTemplate?: string | null }).ruleTemplate;
-                      if (!rt || rt === DEFAULT_RULE_ID) return null;
-                      return (
-                        <span className="text-[10px] text-ai bg-ai/10 px-2 py-0.5 rounded border border-ai/20 inline-flex items-center gap-0.5"><Icons.Dices className="w-3 h-3" /> {ruleLabelOf(rt)}</span>
-                      );
-                    })()}
-                    <span className="text-[10px] text-text-muted bg-surface-alt px-2 py-0.5 rounded">
-                      #{room.id}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 mb-2 text-xs text-text-muted">
-                  {isOwner && (
-                    <span className="bg-success/10 text-success border border-success/30 px-2 py-0.5 rounded font-medium">
-                      {hostLabelOf((room as { ruleTemplate?: string | null }).ruleTemplate)}
-                    </span>
-                  )}
-                  {isJoined && !isOwner && (
-                    <span className="bg-primary/10 text-primary border border-primary/30 px-2 py-0.5 rounded font-medium">
-                      {t("joined")}
-                    </span>
-                  )}
-                </div>
-
-                {isJoined && !isOwner && (
-                  <p className="text-xs text-text-muted mb-3">
-                    {t("playerCount", {
-                      player: playerLabelOf((room as { ruleTemplate?: string | null }).ruleTemplate),
-                      count: memberCounts[room.id] ?? 0,
-                    })}
-                  </p>
-                )}
-
-                {/* Show key to room owner */}
-                {isOwner && (
-                  <div className="mb-3 p-2 bg-surface-alt border border-border rounded-md flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-xs min-w-0">
-                      <Icons.Key className="w-4 h-4 text-accent shrink-0" />
-                      <span className="text-accent font-mono font-bold truncate select-all">{room.secretKey}</span>
-                    </div>
-                    <button
-                      onClick={() => copyKey(room.secretKey)}
-                      className="inline-flex items-center gap-1 text-[10px] text-accent hover:text-accent underline shrink-0 ml-2"
-                      title={tc("copyKey")}
-                    >
-                      <Icons.Copy className="w-3 h-3" />
-                      {tc("copyKey")}
-                    </button>
-                  </div>
-                )}
-
-                {(isJoined || isOwner) ? (
-                  <Link
-                    href={`/rooms/${room.id}`}
-                    className="block w-full text-center bg-primary hover:bg-primary-hover text-primary-foreground py-2.5 rounded-theme font-bold text-sm transition shadow-[var(--theme-glow)]"
+                aria-hidden="true"
+                className="filter-indicator absolute bottom-0 left-0 h-[2px] rounded-full transition-[transform,width] duration-200 ease-[var(--ease-spring-snappy)] motion-reduce:transition-none"
+                style={{
+                  width: `${100 / tabs.length}%`,
+                  transform: `translateX(${tabIndex * 100}%)`,
+                }}
+              />
+              {tabs.map(([key, label, count]) => {
+                const isActive = effectiveFilter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    id={`lobby-tab-${key}`}
+                    aria-selected={isActive}
+                    aria-controls="lobby-rooms"
+                    tabIndex={isActive ? 0 : -1}
+                    onClick={() => selectTab(key)}
+                    onKeyDown={handleTabKey}
+                    className={`filter-tab flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 py-3 px-1 sm:px-3 text-xs sm:text-sm font-medium transition-[color,transform] active:scale-[0.97] cursor-pointer ${
+                      isActive ? "filter-tab-active" : "text-text-muted hover:text-text"
+                    }`}
                   >
-                    {t("enterRoom")}
-                  </Link>
-                ) : (
-                  <>
-                    {joinRoomId === room.id ? (
-                      <form action={handleJoin} className="flex flex-col gap-2">
-                        <input type="hidden" name="roomId" value={room.id} />
-                        <input
-                          name="key"
-                          type="text"
-                          placeholder={t("keyPlaceholder")}
-                          value={joinKey}
-                          onChange={(e) => setJoinKey(e.target.value)}
-                          className="p-2 border rounded text-sm outline-none focus:ring-[3px] focus:ring-primary/[0.18]"
-                          autoFocus
-                        />
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setJoinRoomId(null);
-                              setJoinKey("");
-                            }}
-                            className="flex-1 text-xs text-text-muted hover:text-text py-1"
-                          >
-                            {t("cancel")}
-                          </button>
-                          <button
-                            type="submit"
-                            className="flex-1 bg-primary hover:bg-primary-hover text-white py-2 rounded text-sm font-bold"
-                          >
-                            {t("join")}
-                          </button>
-                        </div>
-                      </form>
-                    ) : (
-                      <>
-                        <p className="text-xs text-text-muted mb-3">{t("needKey")}</p>
-                        <button
-                          onClick={() => setJoinRoomId(room.id)}
-                          className="w-full inline-flex items-center justify-center gap-1.5 border border-border bg-transparent hover:bg-surface-alt text-text py-2.5 rounded-theme font-medium text-sm transition"
-                        >
-                          <Icons.Lock className="w-4 h-4" />
-                          {t("joinWithKey")}
-                        </button>
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })}
+                    <span>{label}</span>
+                    <span className="tabular-nums text-[11px] px-1.5 py-0.5 rounded-full bg-surface-alt text-text-muted">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="relative w-full lg:w-72 lg:mb-1.5">
+              <Icons.Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-dim pointer-events-none" />
+              <input
+                ref={searchRef}
+                type="search"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setJoinRoomId(null);
+                }}
+                placeholder={t("searchPlaceholder")}
+                aria-label={t("searchPlaceholder")}
+                className="w-full min-h-[40px] pl-9 pr-9 bg-input-bg border border-input-border rounded-theme text-base sm:text-sm text-text placeholder:text-text-dim outline-none focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary transition-[border-color,box-shadow] [&::-webkit-search-cancel-button]:appearance-none"
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label={t("clearSearch")}
+                  onClick={() => {
+                    setQuery("");
+                    searchRef.current?.focus();
+                  }}
+                  className="absolute right-0 top-1/2 -translate-y-1/2 w-10 h-10 grid place-items-center rounded-theme text-text-muted hover:text-text transition-[color,transform] active:scale-[0.97] cursor-pointer"
+                >
+                  <Icons.X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {presentRules.length >= 2 && (
+            <div
+              role="group"
+              aria-label={t("ruleFilterLabel")}
+              className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"
+            >
+              {["all", ...presentRules].map((ruleId) => (
+                <button
+                  type="button"
+                  key={ruleId}
+                  aria-pressed={ruleFilter === ruleId}
+                  onClick={() => {
+                    setRuleFilter(ruleId);
+                    setJoinRoomId(null);
+                  }}
+                  className={`min-h-[34px] px-3 rounded-full border text-xs shrink-0 transition-[color,background-color,border-color,transform] active:scale-[0.97] cursor-pointer ${
+                    ruleFilter === ruleId
+                      ? "bg-primary/12 text-primary border-primary/40 font-semibold"
+                      : "bg-surface text-text-muted border-border hover:text-text hover:bg-surface-alt"
+                  }`}
+                >
+                  {ruleId === "all" ? t("filterRuleAll") : ruleLabelOf(ruleId)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      </PaneTransition>
+
+      <div
+        id="lobby-rooms"
+        role={rooms.length ? "tabpanel" : undefined}
+        aria-labelledby={rooms.length ? `lobby-tab-${effectiveFilter}` : undefined}
+      >
+        <PaneTransition paneKey={`${effectiveFilter}:${ruleFilter}`}>
+          {filteredRooms.length === 0 ? renderEmptyState() : (
+            effectiveFilter === "all" && myRooms.length > 0 && discoverRooms.length > 0 ? (
+              <div className="space-y-8">
+                {renderSection(t("sectionMyRooms"), myRooms)}
+                {renderSection(t("sectionDiscoverRooms"), discoverRooms)}
+              </div>
+            ) : renderGrid(filteredRooms)
+          )}
+        </PaneTransition>
+      </div>
+
+      {showCreate && <CreateRoomModal onClose={() => setShowCreate(false)} />}
     </div>
   );
 }

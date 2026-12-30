@@ -131,6 +131,16 @@
   background: linear-gradient(90deg, rgb(var(--theme-primary) / 0.10), transparent);
 }
 
+/* Lobby filter tabs — crisp primary underline, no glow box */
+[data-theme="default"] .filter-indicator {
+  background: rgb(var(--theme-primary));
+  box-shadow: 0 1px 6px rgb(var(--theme-primary) / 0.35);
+}
+[data-theme="default"] .filter-tab-active {
+  color: rgb(var(--theme-primary));
+  font-weight: 600;
+}
+
 /* Login — soft light over a fine dot grid. */
 [data-theme="default"] .login-page-bg {
   background-color: rgb(var(--theme-bg));

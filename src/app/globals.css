@@ -544,9 +544,8 @@ body {
 }
 
 /* Theme glow for selected/active elements */
-.filter-tab-active,
-[aria-selected="true"],
-[data-state="active"] {
+[aria-selected="true"]:not(.filter-tab),
+[data-state="active"]:not(.filter-tab) {
   box-shadow: var(--theme-glow);
 }
 
@@ -564,11 +563,11 @@ body {
    each theme's own theme.css alongside the rest of its styling.
    ============================================================ */
 .filter-indicator {
-  background: var(--theme-primary, #22d3ee);
-  box-shadow: 0 0 8px var(--theme-primary, #22d3ee), 0 0 16px rgba(34, 211, 238, 0.3);
+  background: rgb(var(--theme-primary));
+  box-shadow: 0 0 8px rgb(var(--theme-primary) / 0.45), 0 0 16px rgb(var(--theme-primary) / 0.22);
 }
 .filter-tab-active {
-  color: var(--theme-primary, #22d3ee);
+  color: rgb(var(--theme-primary));
 }
 
 /* ============================================================
