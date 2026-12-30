@@ -177,7 +177,7 @@ export function HelpCard({ visSelfLabel }: { visSelfLabel: string }) {
   } catch { /* missing — leave entries empty */ }
 
   return (
-    <div className="help-card bg-surface-alt border border-border rounded-theme px-4 py-3 max-w-2xl text-left">
+    <div className="help-card bg-surface-alt border border-border rounded-theme px-4 py-3 w-full max-w-2xl text-left">
       <div className="help-card-header flex items-center gap-2 pb-1.5 mb-2 border-b border-border">
         <Icons.HelpCircle className="w-4 h-4 help-card-icon text-primary" />
         <span className="help-card-title flex-1 text-sm font-semibold">{title}</span>
@@ -186,7 +186,7 @@ export function HelpCard({ visSelfLabel }: { visSelfLabel: string }) {
         </span>
       </div>
       {entries.length > 0 && (
-        <dl className="help-card-list grid grid-cols-[minmax(140px,max-content)_1fr] gap-x-4 gap-y-1 text-xs m-0">
+        <dl className="help-card-list grid grid-cols-1 sm:grid-cols-[minmax(120px,max-content)_1fr] gap-x-4 gap-y-1 text-xs m-0">
           {entries.map((e) => (
             <div key={e.id} className="help-card-row contents">
               <dt className="font-theme-mono text-text">{e.cmd}</dt>

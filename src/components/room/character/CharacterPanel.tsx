@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { isImeComposing } from "@/lib/ui/ime";
 import { useOverlayTransition } from "@/lib/ui/useOverlayTransition";
+import { useModalFocus } from "@/lib/ui/useModalFocus";
 import { useEscapeToClose } from "@/lib/ui/overlay-esc";
 import { Icons } from "@/components/shared/icons";
 import { AssetStudioEntry } from "@/components/ai/AssetStudioEntry";
@@ -97,6 +99,12 @@ export function CharacterPanel({
   // Escape goes through the unsaved-changes guard below, not straight to close.
   const { close, panelRef, backdropRef, panelClass, afterEnter } =
     useOverlayTransition(onClose, "drawer", { closeOnEscape: false });
+  const focusRef = useRef<HTMLDivElement | null>(null);
+  const attachPanel = useCallback((node: HTMLDivElement | null) => {
+    focusRef.current = node;
+    panelRef(node);
+  }, [panelRef]);
+  useModalFocus(focusRef);
 
   // Avatar photo: the uploaded image, or a colored initial; crop → upload.
   const { cropFile, setCropFile, avatarSrc, confirmCrop } = useCharacterAvatarUpload(roomId, avatar);
@@ -209,224 +217,211 @@ export function CharacterPanel({
     { id: "background", label: t("tabBackground"), missing: 0 },
   ];
 
-  // Shared drawer chrome for the loading / empty states.
-  const drawerShell = (body: React.ReactNode) => (
-    <div className="fixed inset-0 z-50 flex font-theme" onClick={close}>
-      <div ref={backdropRef} className="absolute inset-0 bg-scrim/30" />
-      <div ref={panelRef} className={`relative ml-auto w-full sm:w-[34rem] bg-surface border-l border-border shadow-2xl h-full flex flex-col overflow-hidden ${panelClass}`}
-        onClick={e => e.stopPropagation()}>
-        <div className="shrink-0 bg-surface border-b border-border px-6 py-5 flex justify-between items-center">
-          <h3 className="font-bold text-text text-xl font-theme-display truncate">{t("titleMember", { name: currentNickname })}</h3>
-          <button onClick={close} aria-label={tCommon("close")} className="p-1 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition cursor-pointer">
-            <Icons.X className="w-5 h-5" />
-          </button>
-        </div>
-        {body}
-      </div>
-    </div>
-  );
-
-  if (loading) {
-    return drawerShell(
-      <div className="flex-1 text-center py-20 text-text-muted flex flex-col items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-4" />
-        <p className="text-sm font-medium">{tCommon("loading")}</p>
-      </div>
-    );
-  }
-
-  // Only a read-only view needs a stored sheet; a host can fill in an empty one.
-  if ((mode === "view" || (mode === "self" && readOnly)) && !hasExistingData) {
-    return drawerShell(
-      <div className="flex-1 text-center py-16 text-text-muted flex flex-col items-center justify-center">
-        <Icons.User className="w-10 h-10 mb-3 opacity-40" />
-        <p className="text-sm font-medium">{t("notInitialized")}</p>
-      </div>
-    );
-  }
+  // Keep the same focus and motion target when the sheet finishes loading.
+  const empty = (mode === "view" || (mode === "self" && readOnly)) && !hasExistingData;
+  const showSheet = !loading && !empty;
+  const dismiss = showSheet ? requestClose : close;
+  const title = !showSheet ? t("titleMember", { name: currentNickname })
+    : mode === "self" ? `${t("title")} · ${nickname}` : t("titleMember", { name: nickname });
 
   return (
     <>
-    <div className="fixed inset-0 z-50 flex font-theme" onClick={requestClose}>
+    <div className="fixed inset-0 z-50 h-dvh flex font-theme" onClick={dismiss}>
       <div ref={backdropRef} className="absolute inset-0 bg-scrim/30" />
-      <div ref={panelRef} className={`relative ml-auto w-full sm:w-[34rem] bg-surface border-l border-border shadow-2xl h-full flex flex-col overflow-hidden ${panelClass}`}
+      <div
+        ref={attachPanel}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`relative ml-auto w-full sm:w-[34rem] bg-surface border-l border-border shadow-2xl h-full flex flex-col overflow-hidden ${panelClass}`}
         onClick={e => e.stopPropagation()}>
 
         {/* Header — 角色卡 · 昵称 (own card, click to edit) or "X 的角色卡" */}
-        <div className="shrink-0 bg-surface px-6 py-5 flex justify-between items-center gap-3 border-b border-border">
-          {mode === "self" && editingNick ? (
+        <div className="shrink-0 bg-surface px-6 pb-5 pt-[max(1rem,env(safe-area-inset-top))] flex justify-between items-center gap-3 border-b border-border">
+          {showSheet && mode === "self" && editingNick ? (
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <span className="text-text-muted text-lg font-bold shrink-0">{t("title")} ·</span>
               <input value={nickname} onChange={e => setNickname(e.target.value)}
                 maxLength={NICKNAME_MAX_LENGTH}
                 onBlur={saveNickname}
-                onKeyDown={e => { if (e.key === "Enter") saveNickname(); if (e.key === "Escape") { e.preventDefault(); setNickname(currentNickname); setEditingNick(false); } }}
+                onKeyDown={e => { if (e.key === "Enter" && !isImeComposing(e)) saveNickname(); if (e.key === "Escape") { e.preventDefault(); setNickname(currentNickname); setEditingNick(false); } }}
                 autoFocus
                 className="flex-1 min-w-0 text-lg font-bold text-text bg-input-bg border border-input-border rounded px-2 py-0.5 outline-none focus:ring-[3px] focus:ring-primary/[0.18]" />
             </div>
           ) : (
             <h3 className="font-bold text-text text-xl font-theme-display flex items-center gap-1.5 min-w-0">
-              <span className="truncate">{mode === "self" ? `${t("title")} · ${nickname}` : t("titleMember", { name: nickname })}</span>
-              {mode === "self" && !readOnly && (
-                <button onClick={() => setEditingNick(true)} title={t("editName")} className="shrink-0 text-text-muted hover:text-primary transition cursor-pointer">
+              <span className="truncate">{title}</span>
+              {showSheet && mode === "self" && !readOnly && (
+                <button onClick={() => setEditingNick(true)} title={t("editName")} aria-label={t("editName")} className="shrink-0 text-text-muted hover:text-primary transition cursor-pointer">
                   <Icons.Pencil className="w-3.5 h-3.5" />
                 </button>
               )}
             </h3>
           )}
-          <button onClick={requestClose} aria-label={tCommon("close")} className="p-1 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition cursor-pointer shrink-0">
+          <button onClick={dismiss} aria-label={tCommon("close")} className="p-1 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition cursor-pointer shrink-0">
             <Icons.X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Profile band — avatar + colour, own card only. Sits above the tab
-            bar and stays mounted across tabs so the layout doesn't jump. */}
-        {mode === "self" && !readOnly && (
-          <div className="shrink-0 max-h-[35dvh] overflow-y-auto">
-          <AvatarColorBand
-            nickname={nickname}
-            selectedColor={selectedColor}
-            avatarSrc={avatarSrc}
-            onPickFile={setCropFile}
-            onColorChange={handleColorChange}
-          />
-          <div className="px-4 pb-3">
-            <AssetStudioEntry roomId={roomId} kind="portrait" targetKey={`member:${userId}`} prompt={describeAsset([
-              [ta("name"), profile.name || nickname], [ta("occupation"), profile.occupation || profile.role],
-              [ta("bio"), profile.bio], [ta("age"), profile.age],
-              ...rule.sheet.attributes.map(f => [t(f.labelKey), profile.attributes[f.key]] as [string, number | undefined]),
-            ])} />
+        {!showSheet ? (
+          <div className="flex-1 text-center text-text-muted flex flex-col items-center justify-center pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {loading ? <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-4" />
+              : <Icons.User className="w-10 h-10 mb-3 opacity-40" />}
+            <p className="text-sm font-medium">{loading ? tCommon("loading") : t("notInitialized")}</p>
           </div>
-          </div>
-        )}
+        ) : (
+          <>
+            {/* Profile band — avatar + colour, own card only. Sits above the tab
+                bar and stays mounted across tabs so the layout doesn't jump. */}
+            {mode === "self" && !readOnly && (
+              <div className="shrink-0 max-h-[35dvh] overflow-y-auto overscroll-contain">
+              <AvatarColorBand
+                nickname={nickname}
+                selectedColor={selectedColor}
+                avatarSrc={avatarSrc}
+                onPickFile={setCropFile}
+                onColorChange={handleColorChange}
+              />
+              <div className="px-4 pb-3">
+                <AssetStudioEntry roomId={roomId} kind="portrait" targetKey={`member:${userId}`} prompt={describeAsset([
+                  [ta("name"), profile.name || nickname], [ta("occupation"), profile.occupation || profile.role],
+                  [ta("bio"), profile.bio], [ta("age"), profile.age],
+                  ...rule.sheet.attributes.map(f => [t(f.labelKey), profile.attributes[f.key]] as [string, number | undefined]),
+                ])} />
+              </div>
+              </div>
+            )}
 
-        {mode === "host" && <div className="pt-3"><HostEditBanner hostLabel={hostLabel} memberName={nickname} /></div>}
-        {sheet.conflict.length > 0 && (
-          <div className={mode === "host" ? "" : "pt-3"}>
-            <SheetConflictNotice
-              fields={[...new Set(sheet.conflict.map((p) => {
-                const [group, key] = p.split(".");
-                if (group === "attributes") return labelOf({ kind: "attribute", key, state: "set", required: false });
-                if (group === "resources") return labelOf({ kind: "resource", key, state: "set", required: false });
-                return group === "profile" ? t(key === "bio" ? "backgroundStory" : key) : t("customAttributes");
-              }))]}
-              onTakeTheirs={sheet.takeTheirs}
-              onKeepMine={sheet.keepMine}
-            />
-          </div>
-        )}
+            {mode === "host" && <div className="pt-3"><HostEditBanner hostLabel={hostLabel} memberName={nickname} /></div>}
+            {sheet.conflict.length > 0 && (
+              <div className={mode === "host" ? "" : "pt-3"}>
+                <SheetConflictNotice
+                  fields={[...new Set(sheet.conflict.map((p) => {
+                    const [group, key] = p.split(".");
+                    if (group === "attributes") return labelOf({ kind: "attribute", key, state: "set", required: false });
+                    if (group === "resources") return labelOf({ kind: "resource", key, state: "set", required: false });
+                    return group === "profile" ? t(key === "bio" ? "backgroundStory" : key) : t("customAttributes");
+                  }))]}
+                  onTakeTheirs={sheet.takeTheirs}
+                  onKeepMine={sheet.keepMine}
+                />
+              </div>
+            )}
 
-        {editable && ruleMismatch && (
-          <div className="shrink-0 flex items-center gap-3 px-6 py-2.5 border-b border-border bg-surface-alt/60 text-xs text-warning">
-            <span className="flex-1 min-w-0">{t("sheetRuleMismatch", { rule: ruleLabel(resolved.sheet.ruleTemplate), roomRule: ruleLabel(roomRuleId) })}</span>
-            <button type="button" onClick={() => setConfirmRebuild(true)} disabled={sheet.rebuilding}
-              className="shrink-0 font-semibold text-primary border border-primary/40 rounded-lg px-2.5 py-1 hover:bg-primary/10 cursor-pointer disabled:opacity-50 disabled:cursor-default">
-              {t("sheetRebuildBtn")}
-            </button>
-          </div>
-        )}
-        {showCompletion && !ruleMismatch && (
-          <SheetCompletionBar completion={completion} labelOf={labelOf} onJump={jumpTo}
-            compact={activeTab === "skills"} pending={completionPending} />
-        )}
+            {editable && ruleMismatch && (
+              <div className="shrink-0 flex items-center gap-3 px-6 py-2.5 border-b border-border bg-surface-alt/60 text-xs text-warning">
+                <span className="flex-1 min-w-0">{t("sheetRuleMismatch", { rule: ruleLabel(resolved.sheet.ruleTemplate), roomRule: ruleLabel(roomRuleId) })}</span>
+                <button type="button" onClick={() => setConfirmRebuild(true)} disabled={sheet.rebuilding}
+                  className="shrink-0 font-semibold text-primary border border-primary/40 rounded-lg px-2.5 py-1 hover:bg-primary/10 cursor-pointer disabled:opacity-50 disabled:cursor-default">
+                  {t("sheetRebuildBtn")}
+                </button>
+              </div>
+            )}
+            {showCompletion && !ruleMismatch && (
+              <SheetCompletionBar completion={completion} labelOf={labelOf} onJump={jumpTo}
+                compact={activeTab === "skills"} pending={completionPending} />
+            )}
 
-        {/* Tab Bar — underline; red count = required fields missing on that tab */}
-        <div className="shrink-0 flex gap-6 px-6 border-b border-border bg-surface">
-          {tabs.map(tab => (
-            <button key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`relative py-3 text-sm font-medium transition cursor-pointer ${
-                activeTab === tab.id ? "text-primary" : "text-text-muted hover:text-text"
-              }`}>
-              {tab.label}
-              {showCompletion && !completionPending && tab.missing > 0 && (
-                <span className="ml-1 font-theme-mono text-[11px] text-danger">{tab.missing}</span>
+            {/* Tab Bar — underline; red count = required fields missing on that tab */}
+            <div className="shrink-0 flex gap-6 px-6 border-b border-border bg-surface">
+              {tabs.map(tab => (
+                <button key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative py-3 text-sm font-medium transition cursor-pointer ${
+                    activeTab === tab.id ? "text-primary" : "text-text-muted hover:text-text"
+                  }`}>
+                  {tab.label}
+                  {showCompletion && !completionPending && tab.missing > 0 && (
+                    <span className="ml-1 font-theme-mono text-[11px] text-danger">{tab.missing}</span>
+                  )}
+                  {activeTab === tab.id && (
+                    <span className="absolute left-0 right-0 -bottom-px h-0.5 bg-primary rounded-full shadow-[var(--theme-glow)]" />
+                  )}
+                </button>
+              ))}
+            </div>
+
+            {/* Tab content (scrolls). The pane sits inside the scroll container,
+                not around it, so the scrollbar isn't recreated on every tab
+                switch — only the content it holds is replaced. */}
+            <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain px-6 py-5">
+            <PaneTransition paneKey={activeTab}>
+              {activeTab === "attributes" && (
+                <AttributesTab
+                  resolved={resolved}
+                  baseline={baselineResolved}
+                  changed={changed}
+                  stateOf={stateOf}
+                  editable={editable}
+                  showDirtyFrom={mode === "host"}
+                  onResourceChange={(key, v) => sheet.setResource(key, { current: v })}
+                  onResourceMaxChange={(key, v) => sheet.setResource(key, { max: v })}
+                  onUpdateAttr={(key, v) => sheet.setAttribute(key, v)}
+                  customAttrs={profile.customAttributes ?? []}
+                  onAddCustom={(attr) => sheet.setCustomAttributes(list => [...list.filter(a => a.name !== attr.name), attr])}
+                  onUpdateCustom={(name, patch) => sheet.setCustomAttributes(list => list.map(a => (a.name === name ? { ...a, ...patch } : a)))}
+                  onRemoveCustom={(name) => sheet.setCustomAttributes(list => list.filter(a => a.name !== name))}
+                />
               )}
-              {activeTab === tab.id && (
-                <span className="absolute left-0 right-0 -bottom-px h-0.5 bg-primary rounded-full shadow-[var(--theme-glow)]" />
+
+              {activeTab === "skills" && (
+                <SkillsTab key={skillsTabKey} rows={skillRows} editable={editable} aliases={aliases} onSet={setSkill} onRemove={removeSkill} />
               )}
-            </button>
-          ))}
-        </div>
 
-        {/* Tab content (scrolls). The pane sits inside the scroll container,
-            not around it, so the scrollbar isn't recreated on every tab
-            switch — only the content it holds is replaced. */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-5">
-        <PaneTransition paneKey={activeTab}>
-          {activeTab === "attributes" && (
-            <AttributesTab
-              resolved={resolved}
-              baseline={baselineResolved}
-              changed={changed}
-              stateOf={stateOf}
-              editable={editable}
-              showDirtyFrom={mode === "host"}
-              onResourceChange={(key, v) => sheet.setResource(key, { current: v })}
-              onResourceMaxChange={(key, v) => sheet.setResource(key, { max: v })}
-              onUpdateAttr={(key, v) => sheet.setAttribute(key, v)}
-              customAttrs={profile.customAttributes ?? []}
-              onAddCustom={(attr) => sheet.setCustomAttributes(list => [...list.filter(a => a.name !== attr.name), attr])}
-              onUpdateCustom={(name, patch) => sheet.setCustomAttributes(list => list.map(a => (a.name === name ? { ...a, ...patch } : a)))}
-              onRemoveCustom={(name) => sheet.setCustomAttributes(list => list.filter(a => a.name !== name))}
-            />
-          )}
+              {activeTab === "background" && (
+                <BackgroundTab
+                  bio={sheet.profileInput("bio") ?? ""}
+                  onBioChange={v => sheet.setProfile({ bio: v })}
+                  occupation={sheet.profileInput("occupation") ?? ""}
+                  onOccupationChange={v => sheet.setProfile({ occupation: v })}
+                  age={sheet.profileInput("age") ?? ""}
+                  onAgeChange={v => sheet.setProfile({ age: v === "" ? null : v })}
+                  readOnly={!editable}
+                  showRoleLevel={rule.sheet.profile.roleLevel}
+                  role={sheet.profileInput("role") ?? ""}
+                  onRoleChange={v => sheet.setProfile({ role: v })}
+                  level={sheet.profileInput("level") ?? ""}
+                  onLevelChange={v => sheet.setProfile({ level: v === "" ? null : v })}
+                />
+              )}
+            </PaneTransition>
+            </div>
 
-          {activeTab === "skills" && (
-            <SkillsTab key={skillsTabKey} rows={skillRows} editable={editable} aliases={aliases} onSet={setSkill} onRemove={removeSkill} />
-          )}
+            {panelError && (
+              <div className="shrink-0 px-6 pt-3">
+                <Notice variant="error" onDismiss={() => setPanelError(null)} dismissLabel={tCommon("close")}>
+                  {panelError}
+                </Notice>
+              </div>
+            )}
 
-          {activeTab === "background" && (
-            <BackgroundTab
-              bio={sheet.profileInput("bio") ?? ""}
-              onBioChange={v => sheet.setProfile({ bio: v })}
-              occupation={sheet.profileInput("occupation") ?? ""}
-              onOccupationChange={v => sheet.setProfile({ occupation: v })}
-              age={sheet.profileInput("age") ?? ""}
-              onAgeChange={v => sheet.setProfile({ age: v === "" ? null : v })}
-              readOnly={!editable}
-              showRoleLevel={rule.sheet.profile.roleLevel}
-              role={sheet.profileInput("role") ?? ""}
-              onRoleChange={v => sheet.setProfile({ role: v })}
-              level={sheet.profileInput("level") ?? ""}
-              onLevelChange={v => sheet.setProfile({ level: v === "" ? null : v })}
-            />
-          )}
-        </PaneTransition>
-        </div>
-
-        {panelError && (
-          <div className="shrink-0 px-6 pt-3">
-            <Notice variant="error" onDismiss={() => setPanelError(null)} dismissLabel={tCommon("close")}>
-              {panelError}
-            </Notice>
-          </div>
+            {/* Footer — unsaved count; own card: 导出 / 保存; host: 放弃修改 / 保存到 X 的卡 */}
+            <div className="shrink-0 border-t border-border bg-surface px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex gap-3 items-center">
+              <span className="flex-1 min-w-0 text-xs text-warning truncate">
+                {dirtyCount > 0 ? t("unsavedCount", { count: dirtyCount }) : ""}
+              </span>
+              {mode === "host" ? (
+                <button onClick={sheet.discard} disabled={dirtyCount === 0}
+                  className="px-4 py-2.5 rounded-theme border border-border text-text font-bold text-sm hover:bg-surface-alt transition cursor-pointer disabled:opacity-50 disabled:cursor-default">
+                  {t("discardChanges")}
+                </button>
+              ) : (
+                <button onClick={handleExport}
+                  className="px-4 py-2.5 rounded-theme border border-border text-text font-bold text-sm hover:bg-surface-alt transition cursor-pointer">
+                  {t("export")}
+                </button>
+              )}
+              {editable && (
+                <button onClick={handleSaveAll} disabled={saveStatus === "saving"}
+                  className="px-5 py-2.5 rounded-theme bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-sm transition cursor-pointer shadow-[var(--theme-glow)] disabled:opacity-70 disabled:shadow-none flex items-center justify-center gap-1.5 whitespace-nowrap">
+                  {saveStatus === "saving" ? tCommon("loading")
+                    : <>{saveStatus === "success" && <Check className="w-4 h-4" />}{mode === "host" ? t("saveToMember", { name: nickname }) : t("save")}</>}
+                </button>
+              )}
+            </div>
+          </>
         )}
-
-        {/* Footer — unsaved count; own card: 导出 / 保存; host: 放弃修改 / 保存到 X 的卡 */}
-        <div className="shrink-0 border-t border-border bg-surface px-6 py-4 flex gap-3 items-center">
-          <span className="flex-1 min-w-0 text-xs text-warning truncate">
-            {dirtyCount > 0 ? t("unsavedCount", { count: dirtyCount }) : ""}
-          </span>
-          {mode === "host" ? (
-            <button onClick={sheet.discard} disabled={dirtyCount === 0}
-              className="px-4 py-2.5 rounded-theme border border-border text-text font-bold text-sm hover:bg-surface-alt transition cursor-pointer disabled:opacity-50 disabled:cursor-default">
-              {t("discardChanges")}
-            </button>
-          ) : (
-            <button onClick={handleExport}
-              className="px-4 py-2.5 rounded-theme border border-border text-text font-bold text-sm hover:bg-surface-alt transition cursor-pointer">
-              {t("export")}
-            </button>
-          )}
-          {editable && (
-            <button onClick={handleSaveAll} disabled={saveStatus === "saving"}
-              className="px-5 py-2.5 rounded-theme bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-sm transition cursor-pointer shadow-[var(--theme-glow)] disabled:opacity-70 disabled:shadow-none flex items-center justify-center gap-1.5 whitespace-nowrap">
-              {saveStatus === "saving" ? tCommon("loading")
-                : <>{saveStatus === "success" && <Check className="w-4 h-4" />}{mode === "host" ? t("saveToMember", { name: nickname }) : t("save")}</>}
-            </button>
-          )}
-        </div>
       </div>
     </div>
 

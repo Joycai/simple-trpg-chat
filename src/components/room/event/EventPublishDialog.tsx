@@ -107,17 +107,17 @@ export function EventPublishDialog({ roomId, event, players, variant, knownIds =
     }`;
 
   return (
-    <OverlayShell onClose={onClose} portal panelClassName="w-full max-w-md mx-4 h-[78vh] max-h-[600px] min-h-[440px] bg-surface theme-border rounded-theme shadow-2xl flex flex-col overflow-hidden">
+    <OverlayShell onClose={onClose} portal panelClassName="w-full max-w-md mx-4 h-[min(600px,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] min-h-0 bg-surface theme-border rounded-theme shadow-2xl flex flex-col overflow-hidden">
       {(close) => (
         <>
           <div className="flex items-center gap-2.5 px-5 py-4 border-b border-border shrink-0">
             <h3 className="font-bold text-text text-lg font-theme-display flex-1 truncate">
               {isAdd ? t("addViewersTitle", { title: event.title }) : t("publishTitle", { title: event.title })}
             </h3>
-            <button onClick={close} className="text-text-muted hover:text-text cursor-pointer"><Icons.X className="w-5 h-5" /></button>
+            <button onClick={close} aria-label={tCommon("close")} className="p-1.5 rounded-theme hover:bg-surface-alt text-text-muted hover:text-text cursor-pointer"><Icons.X className="w-5 h-5" /></button>
           </div>
 
-          <div className="flex-1 min-h-0 flex flex-col px-5 py-4 gap-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col px-5 py-4 gap-4">
             {/* event summary */}
             <div className="shrink-0 flex items-center gap-3 p-3 rounded-theme border border-accent/25 bg-accent/[0.06]">
               <span className="w-10 h-10 rounded-theme shrink-0 flex items-center justify-center border border-accent/30 bg-accent/12 text-accent">
@@ -146,7 +146,7 @@ export function EventPublishDialog({ roomId, event, players, variant, knownIds =
 
             {/* list region — fixed height, scrolls; a placeholder keeps the height
                 constant in "everyone" mode so the dialog never resizes */}
-            <div className="flex-1 min-h-0 flex flex-col">
+            <div className="flex-1 min-h-32 flex flex-col">
               {showList ? (
                 <>
                   <div className="flex items-center justify-between shrink-0 mb-1.5">
@@ -157,7 +157,7 @@ export function EventPublishDialog({ roomId, event, players, variant, knownIds =
                       </button>
                     )}
                   </div>
-                  <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 pr-0.5">
+                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-1.5 pr-0.5">
                     {selectable.length === 0 ? (
                       <p className="text-sm text-text-dim italic py-2">{t("noSelectablePlayers")}</p>
                     ) : (

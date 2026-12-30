@@ -194,8 +194,9 @@ export function RoomClient({
 
   // Stick-to-bottom, the back-to-bottom button, older-page loading and the
   // in-memory window cap.
-  const { scrollRef, handleScroll, showScrollButton, scrollToBottom } = useChatScroll({
+  const { scrollRef, handleScroll, showScrollButton, unreadBelowCount, scrollToBottom } = useChatScroll({
     roomId: room.id,
+    activeTab,
     initialCount: initialMessages.length,
     messagesRef,
     messagesLength: messages.length,
@@ -288,7 +289,12 @@ export function RoomClient({
     isHost, readOnly, checkMenuModes: ruleCapabilities.checkMenuModes,
     activeTab, tabPartners: dmConversations, onTabChange: handleTabChange,
     toggleInventory: handleToggleInventory, toggleSidebar,
-    overlaySetters, setShowCheckMenu, setCheckMode,
+    overlaySetters, setCheckMode,
+    setShowCheckMenu: (next) => {
+      overlaySetters.systemMenu(false);
+      overlaySetters.aiMenu(false);
+      setShowCheckMenu(next);
+    },
   });
 
   return (
@@ -345,6 +351,7 @@ export function RoomClient({
           hostId={room.hostId}
           width={sidebarWidth}
           collapsed={sidebarCollapsed}
+          onCloseDrawer={() => setSidebarCollapsed(true)}
           resizing={sidebarResizing || !sidebarHydrated}
         />
 
@@ -371,6 +378,7 @@ export function RoomClient({
           typingBots={typingBots}
           activeTab={activeTab}
           showScrollButton={showScrollButton}
+          unreadBelowCount={unreadBelowCount}
           scrollToBottom={scrollToBottom}
           dmConversations={dmConversations}
           mentionTargets={mentionTargets}

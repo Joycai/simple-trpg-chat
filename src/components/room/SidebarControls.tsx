@@ -40,7 +40,7 @@ export function SidebarResizeHandle({
         type="button"
         aria-label={t("tooltipCollapseSidebar")}
         onPointerDown={(e) => e.stopPropagation()}
-        className="absolute top-1/2 -translate-y-1/2 -left-1.5 w-4 h-8 [@media(pointer:coarse)]:left-0 [@media(pointer:coarse)]:w-6 [@media(pointer:coarse)]:h-11 bg-surface border border-border hover:border-primary/50 rounded flex items-center justify-center shadow-md cursor-pointer hover-reveal transition-opacity z-20"
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-9 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 bg-surface border border-border hover:border-primary/50 rounded-theme flex items-center justify-center shadow-md cursor-pointer hover-reveal transition-opacity z-20"
         onClick={(e) => {
           e.stopPropagation();
           onCollapse();

@@ -16,8 +16,8 @@ export function PoolCard({ d, face, t }: { d: DiceDetailJson; face: number; t: D
   const chaos = rolls.length - successes;
   const resultText = successes === 0 ? t("taResultTrouble") : successes >= 3 ? t("taResultExceptional") : t("taResultDone");
   return (
-    <div className="pool-card sc-card bg-dice-card-bg border border-dice-card-border rounded-theme overflow-hidden min-w-[280px]">
-      <div className="pool-card-header sc-card-header flex items-center gap-2.5 px-3 py-2 border-b border-border">
+    <div className="pool-card sc-card bg-dice-card-bg border border-dice-card-border rounded-theme overflow-hidden min-w-0 w-full sm:min-w-[280px]">
+      <div className="pool-card-header sc-card-header flex flex-wrap items-center gap-2.5 px-3 py-2 border-b border-border">
         <span className="dice-icon inline-flex items-center justify-center w-7 h-7 rounded-theme bg-primary/10 text-primary border border-primary/30 shrink-0">
           <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4"><path d="M12 4.5L19.5 18.5L4.5 18.5Z" /></svg>
         </span>
@@ -62,8 +62,8 @@ export function ShBreakdownCard({ d, t }: { d: DiceDetailJson; t: DiceTFn }) {
   if (bd.bonus) totalParts.push(bd.bonus.sum >= 0 ? `+ ${bd.bonus.sum}` : `- ${-bd.bonus.sum}`);
   if (bd.style) totalParts.push(bd.style.sum >= 0 ? `+ ${bd.style.sum}` : `- ${-bd.style.sum}`);
   return (
-    <div className="check-card sc-card bg-dice-card-bg border border-dice-card-border rounded-theme overflow-hidden min-w-[300px]">
-      <div className="check-card-header sc-card-header flex items-center gap-2.5 px-3 py-2 border-b border-border">
+    <div className="check-card sc-card bg-dice-card-bg border border-dice-card-border rounded-theme overflow-hidden min-w-0 w-full sm:min-w-[300px]">
+      <div className="check-card-header sc-card-header flex flex-wrap items-center gap-2.5 px-3 py-2 border-b border-border">
         <span className="dice-icon inline-flex items-center justify-center w-7 h-7 rounded-theme bg-accent/10 text-accent border border-accent/30 shrink-0">
           <Icons.Target className="w-4 h-4" />
         </span>
@@ -107,8 +107,8 @@ export function CocBpCard({ d, t }: { d: DiceDetailJson; t: DiceTFn }) {
     ? check.grade && check.grade !== "none" ? check.grade : check.success ? "success" : "failure"
     : null;
   return (
-    <div className="check-card sc-card bg-dice-card-bg border border-dice-card-border rounded-theme overflow-hidden min-w-[300px]">
-      <div className="check-card-header sc-card-header flex items-center gap-2.5 px-3 py-2 border-b border-border">
+    <div className="check-card sc-card bg-dice-card-bg border border-dice-card-border rounded-theme overflow-hidden min-w-0 w-full sm:min-w-[300px]">
+      <div className="check-card-header sc-card-header flex flex-wrap items-center gap-2.5 px-3 py-2 border-b border-border">
         <span className={`dice-icon inline-flex items-center justify-center w-7 h-7 rounded-theme shrink-0 ${
           check ? "bg-accent/10 text-accent border border-accent/30" : "bg-primary/10 text-primary border border-primary/30"
         }`}>
@@ -165,8 +165,8 @@ export function D20CheckCard({ d, t }: { d: DiceDetailJson; t: DiceTFn }) {
     roll.advantage === 1 ? t("d20AdvantageMark") : roll.advantage === -1 ? t("d20DisadvantageMark") : null;
   const modStr = roll.modifier > 0 ? `+${roll.modifier}` : `${roll.modifier}`;
   return (
-    <div className="check-card sc-card bg-dice-card-bg border border-dice-card-border rounded-theme overflow-hidden min-w-[300px]">
-      <div className="check-card-header sc-card-header flex items-center gap-2.5 px-3 py-2 border-b border-border">
+    <div className="check-card sc-card bg-dice-card-bg border border-dice-card-border rounded-theme overflow-hidden min-w-0 w-full sm:min-w-[300px]">
+      <div className="check-card-header sc-card-header flex flex-wrap items-center gap-2.5 px-3 py-2 border-b border-border">
         <span className="dice-icon inline-flex items-center justify-center w-7 h-7 rounded-theme bg-accent/10 text-accent border border-accent/30 shrink-0">
           <Icons.Target className="w-4 h-4" />
         </span>

@@ -116,7 +116,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
     currentMember = currentMemberJoint?.room_members || null;
   } else if (!currentMember && !isAdmin) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-bg">
+      <div className="flex flex-col items-center justify-center min-h-dvh gap-4 bg-bg">
         <h1 className="text-2xl font-bold text-text-muted">{t("notJoined")}</h1>
         <Link href="/" className="text-primary hover:underline">
           {t("backToJoin")}

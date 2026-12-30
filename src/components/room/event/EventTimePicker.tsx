@@ -30,8 +30,8 @@ export function EventTimePicker({
   value: string | null;
   onChange: (payload: string | null) => void;
 }) {
-  const t = useTranslations("timeline");
-  const te = useTranslations("event");
+  const tTimeline = useTranslations("timeline");
+  const t = useTranslations("event");
   const locale = useLocale();
 
   const initial = parseTimelinePayload(value);
@@ -76,7 +76,7 @@ export function EventTimePicker({
     </button>
   );
 
-  const previewLabel = composeTimelineLabel(data, t, locale);
+  const previewLabel = composeTimelineLabel(data, tTimeline, locale);
 
   return (
     <div className="rounded-theme border border-border bg-surface-alt/40 p-3">
@@ -87,21 +87,21 @@ export function EventTimePicker({
           onChange={(e) => toggle(e.target.checked)}
           className="accent-[rgb(var(--theme-primary))] w-4 h-4"
         />
-        <span className="text-xs font-bold text-text">{te("timeEnable")}</span>
+        <span className="text-xs font-bold text-text">{t("timeEnable")}</span>
       </label>
 
       {enabled && (
         <div className="mt-3 flex flex-col gap-3">
           {/* Date axis */}
           <div className="inline-flex flex-wrap gap-1 rounded-theme border border-border bg-input-bg p-1 w-fit">
-            {modeBtn("day", t("tabDay"))}
-            {modeBtn("date", t("tabDate"))}
-            {modeBtn("custom", t("tabCustom"))}
+            {modeBtn("day", tTimeline("tabDay"))}
+            {modeBtn("date", tTimeline("tabDate"))}
+            {modeBtn("custom", tTimeline("tabCustom"))}
           </div>
 
           {data.mode === "day" && (
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => patch({ day: Math.max(1, (data.day ?? 1) - 1) })} className="w-8 h-8 rounded-theme border border-border text-text-muted hover:text-text cursor-pointer">−</button>
+              <button type="button" aria-label={t("dayDecrease")} onClick={() => patch({ day: Math.max(1, (data.day ?? 1) - 1) })} className="w-8 h-8 rounded-theme border border-border text-text-muted hover:text-text cursor-pointer">−</button>
               <input
                 type="number"
                 min={1}
@@ -109,7 +109,7 @@ export function EventTimePicker({
                 onChange={(e) => patch({ day: Math.max(1, parseInt(e.target.value || "1", 10)) })}
                 className="w-20 text-center bg-input-bg border border-input-border rounded-theme px-2 py-1.5 text-sm text-text font-theme-mono outline-none focus:border-primary"
               />
-              <button type="button" onClick={() => patch({ day: (data.day ?? 1) + 1 })} className="w-8 h-8 rounded-theme border border-border text-text-muted hover:text-text cursor-pointer">+</button>
+              <button type="button" aria-label={t("dayIncrease")} onClick={() => patch({ day: (data.day ?? 1) + 1 })} className="w-8 h-8 rounded-theme border border-border text-text-muted hover:text-text cursor-pointer">+</button>
             </div>
           )}
           {data.mode === "date" && (
@@ -125,7 +125,7 @@ export function EventTimePicker({
               type="text"
               value={data.custom ?? ""}
               onChange={(e) => patch({ custom: e.target.value })}
-              placeholder={te("timeCustomPlaceholder")}
+              placeholder={t("timeCustomPlaceholder")}
               className="bg-input-bg border border-input-border rounded-theme px-3 py-1.5 text-sm text-text outline-none focus:border-primary"
             />
           )}
@@ -134,8 +134,8 @@ export function EventTimePicker({
           {data.mode !== "custom" && (
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex gap-1 rounded-theme border border-border bg-input-bg p-1">
-                {timeModeBtn("segment", te("timeSegment"))}
-                {timeModeBtn("clock", te("timeClock"))}
+                {timeModeBtn("segment", t("timeSegment"))}
+                {timeModeBtn("clock", t("timeClock"))}
               </div>
               {data.timeMode === "segment" ? (
                 <div className="inline-flex gap-1">
@@ -149,7 +149,7 @@ export function EventTimePicker({
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {t(key === "morning" ? "segMorning" : key === "afternoon" ? "segAfternoon" : "segNight")}
+                      {tTimeline(key === "morning" ? "segMorning" : key === "afternoon" ? "segAfternoon" : "segNight")}
                     </button>
                   ))}
                 </div>
@@ -166,7 +166,7 @@ export function EventTimePicker({
 
           {previewLabel && (
             <div className="text-xs text-text-muted">
-              {te("timePreviewLabel")}<span className="font-theme-mono text-primary">{previewLabel}</span>
+              {t("timePreviewLabel")}<span className="font-theme-mono text-primary">{previewLabel}</span>
             </div>
           )}
         </div>

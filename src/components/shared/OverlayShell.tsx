@@ -108,7 +108,7 @@ export function OverlayShell({
 
   const tree =
     variant === "drawer" ? (
-      <div className={`fixed inset-0 ${layerClassName} flex`} onClick={closeOnBackdrop ? dismiss : undefined}>
+      <div className={`fixed inset-0 ${layerClassName} h-dvh flex`} onClick={closeOnBackdrop ? dismiss : undefined}>
         <div ref={backdropRef} className="absolute inset-0 bg-scrim/30" />
         <div
           ref={attachPanel}
@@ -128,7 +128,7 @@ export function OverlayShell({
       // the backdrop ref; the card inside is what springs.
       <div
         ref={backdropRef}
-        className={`fixed inset-0 ${layerClassName} flex items-center justify-center ${scrimClassName} ${rootClassName}`}
+        className={`fixed inset-0 ${layerClassName} flex items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:p-4 ${scrimClassName} ${rootClassName}`}
         onClick={closeOnBackdrop ? dismiss : undefined}
       >
         <div

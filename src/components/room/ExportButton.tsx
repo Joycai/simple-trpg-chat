@@ -8,10 +8,12 @@ import { Icons } from "@/components/shared/icons";
 interface ExportButtonProps {
   roomId: number;
   roomName: string;
+  onClose?: () => void;
 }
 
-export function ExportButton({ roomId, roomName }: ExportButtonProps) {
+export function ExportButton({ roomId, roomName, onClose }: ExportButtonProps) {
   const t = useTranslations("admin");
+  const tCommon = useTranslations("common");
   const [format, setFormat] = useState<"markdown" | "json">("markdown");
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
@@ -48,11 +50,23 @@ export function ExportButton({ roomId, roomName }: ExportButtonProps) {
   ];
 
   return (
-    <div className="bg-surface theme-border rounded-theme p-6 shadow-2xl w-full">
-      <h3 className="font-bold text-text mb-2 flex items-center gap-2.5 text-lg font-theme-display">
-        <span className="w-2.5 h-2.5 rounded-full bg-accent shadow-[0_0_8px_rgb(var(--theme-accent)/0.6)]" />
-        {t("exportTitle")}
-      </h3>
+    <div className="p-5 sm:p-6 w-full">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="font-bold text-text flex items-center gap-2.5 text-lg font-theme-display">
+          <span className="w-2.5 h-2.5 rounded-full bg-accent shadow-[0_0_8px_rgb(var(--theme-accent)/0.6)]" />
+          {t("exportTitle")}
+        </h3>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={tCommon("close")}
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition-colors cursor-pointer"
+          >
+            <Icons.X className="w-5 h-5" />
+          </button>
+        )}
+      </div>
       <p className="text-sm text-text-muted mb-5 leading-relaxed">
         {t("exportDesc")}
       </p>

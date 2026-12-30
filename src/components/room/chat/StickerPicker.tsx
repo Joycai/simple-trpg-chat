@@ -57,15 +57,14 @@ export function StickerPicker({ onPick, onClose }: StickerPickerProps) {
     panelRef(el);
   }, [panelRef]);
 
-  // Close on outside click — through the animated path.
   useEffect(() => {
-    function onDocClick(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) close();
-    }
-    document.addEventListener("mousedown", onDocClick);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest("[data-composer-trigger]")) return;
+      if (rootRef.current && !rootRef.current.contains(target)) close();
     };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [close]);
 
   const current = packs?.[activePack];
@@ -80,7 +79,7 @@ export function StickerPicker({ onPick, onClose }: StickerPickerProps) {
   return (
     <div
       ref={setRoot}
-      className="origin-bottom-left w-60 sm:w-72 max-w-[calc(100vw-2rem)] max-h-[min(20rem,50dvh)] flex flex-col rounded-theme border border-border bg-surface shadow-lg overflow-hidden"
+      className="origin-bottom-left w-60 sm:w-72 max-w-[calc(100vw-2rem)] max-h-[min(62dvh,520px)] flex flex-col overflow-hidden rounded-theme composer-popover theme-border border border-border bg-surface shadow-lg"
       role="dialog"
       aria-label={t("stickerPanelTitle")}
     >
@@ -97,7 +96,7 @@ export function StickerPicker({ onPick, onClose }: StickerPickerProps) {
       ) : (
         <>
           {/* Sticker grid for the active pack's current page */}
-          <div className="flex-1 overflow-y-auto p-2 grid grid-cols-6 gap-1 content-start">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 grid grid-cols-6 gap-1 content-start">
             {pageStickers.map((s) => (
               <button
                 key={s.id}

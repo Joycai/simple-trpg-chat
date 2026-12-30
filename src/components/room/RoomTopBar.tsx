@@ -1,12 +1,13 @@
 "use client";
 
 import { IdCard } from "lucide-react";
-import { useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
+import { useRef, useState, useSyncExternalStore, type ComponentPropsWithoutRef, type Dispatch, type SetStateAction } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Icons } from "@/components/shared/icons";
 import { ViewportPopover } from "@/components/shared/ViewportPopover";
 import { useRoomBgIntensity, setRoomBgIntensity } from "@/components/room/hooks/useRoomBgIntensity";
+import { isImeComposing } from "@/lib/ui/ime";
 import { formatHotkey } from "@/lib/ui/hotkeys";
 import type { OverlayVisibility } from "@/components/room/hooks/useOverlayVisibility";
 import type { Room } from "@/components/room/types";
@@ -41,7 +42,12 @@ const CHECK_MODE_UI: Record<CheckMenuMode, {
 
 // Thin vertical rule used to separate logical button groups in the top bar.
 function ToolDivider() {
-  return <div className="hidden sm:block w-px h-5 bg-border self-center shrink-0" aria-hidden />;
+  return <div className="hidden lg:block w-px h-5 bg-border self-center shrink-0" aria-hidden />;
+}
+
+// Keep icon-only controls' accessible names in sync with their tooltips.
+function ToolButton({ title, ...props }: ComponentPropsWithoutRef<"button"> & { title: string }) {
+  return <button type="button" title={title} aria-label={title} {...props} />;
 }
 
 interface RoomTopBarProps {
@@ -184,7 +190,7 @@ export function RoomTopBar({
   // Uniform sizing for every top-bar control, so heights and edges line up
   // regardless of group/color. Per-button classes only add the color variant.
   // Icon-only control used by the common (host + player) toolbar group.
-  const iconBtn = "relative flex items-center justify-center w-9 h-9 rounded-theme border transition active:scale-95 cursor-pointer";
+  const iconBtn = "relative flex shrink-0 items-center justify-center w-9 h-9 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 rounded-theme border transition active:scale-95 cursor-pointer";
   const iconActive = "bg-primary/10 text-primary border-primary/40";
   const iconIdle = "text-text-muted hover:text-text hover:bg-surface-alt border-transparent";
   // Common (personal) group — 角色/背包/记事本/成员 share one cool "nav" identity,
@@ -205,7 +211,6 @@ export function RoomTopBar({
   const checkRef = useRef<HTMLDivElement>(null);
   const aiRef = useRef<HTMLDivElement>(null);
   const sysRef = useRef<HTMLDivElement>(null);
-  // The 道具/事件 dropdown is self-contained (local open state), like the AI menu.
   const itemMenuRef = useRef<HTMLDivElement>(null);
   const [showItemMenu, setShowItemMenu] = useState(false);
   // "新" badge on the 事件管理 row auto-dismisses once the host opens it.
@@ -216,75 +221,116 @@ export function RoomTopBar({
   );
   const markEventBadgeSeen = () => eventBadgeStore.markSeen();
 
+  function closeOtherMenus(except: "system" | "check" | "item" | "ai") {
+    if (except !== "system") setShowSystemMenu(false);
+    if (except !== "check") setShowCheckMenu(false);
+    if (except !== "item") setShowItemMenu(false);
+    if (except !== "ai") setShowAiMenu(false);
+  }
+
+  // Alt+K bypasses the trigger. RoomClient closes the shared menus in that path.
+  if (showCheckMenu && showItemMenu) setShowItemMenu(false);
+
+  const statusLabel = status === "connected" ? t("statusConnected") : status === "connecting" ? t("statusConnecting") : t("statusError");
+  const sidebarLabel = sidebarCollapsed ? t("tooltipExpandDm") : t("tooltipCollapseSidebar");
+  const nameClass = "text-base sm:text-lg font-bold text-text leading-tight truncate max-w-[8rem] sm:max-w-[14rem] font-theme-display";
+  const sidebarToggle = (mobile: boolean) => (
+    <ToolButton
+      onClick={onToggleSidebar}
+      className={`${iconBtn} ${mobile ? "md:hidden" : "hidden md:flex"} ${!sidebarCollapsed ? iconNavActive : iconNavIdle}`}
+      title={mobile ? sidebarLabel : `${sidebarLabel} (${formatHotkey("KeyM")})`}
+      aria-pressed={!sidebarCollapsed}
+    >
+      <Icons.Users className="w-[18px] h-[18px]" />
+      {totalUnread > 0 && (
+        <span key={totalUnread} className="absolute -top-1 -right-1 bg-danger text-danger-foreground text-[9px] font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center badge-in">
+          {totalUnread > 9 ? "9+" : totalUnread}
+        </span>
+      )}
+    </ToolButton>
+  );
 
   return (
-    <header className="bg-header-bg border-b border-header-border shadow-sm px-4 py-2 sm:py-3 shrink-0 z-20 relative">
-      <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-3 md:gap-4 justify-between items-stretch md:items-center">
-        <div className="flex items-center gap-3 min-w-0">
-          {/* Room identity — name + #id + online count */}
-          <div className="flex items-center gap-2.5 min-w-0">
+    <header className="bg-header-bg border-b border-header-border shadow-sm pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:pt-[max(0.75rem,env(safe-area-inset-top))] sm:pb-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-4 shrink-0 z-20 relative">
+      <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-2 md:gap-4 justify-between items-stretch md:items-center">
+        <div className="min-h-[40px] flex items-center justify-between gap-2 min-w-0 md:flex-1 md:min-w-min">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            {sidebarToggle(true)}
             {isHost && editingRoomName ? (
               <input
+                aria-label={t("editNameTooltip")}
                 value={roomNameDraft}
                 onChange={(e) => setRoomNameDraft(e.target.value)}
                 onBlur={onSaveRoomName}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") { e.preventDefault(); onSaveRoomName(); }
+                  if (e.key === "Enter" && !isImeComposing(e)) { e.preventDefault(); onSaveRoomName(); }
                   else if (e.key === "Escape") { setRoomNameDraft(room.name); setEditingRoomName(false); }
                 }}
                 maxLength={ROOM_NAME_MAX_LENGTH}
                 autoFocus
                 disabled={savingRoomName}
-                className="text-lg font-bold text-text leading-tight bg-input-bg border border-input-border rounded px-1.5 py-0.5 outline-none focus:ring-[3px] focus:ring-primary/[0.18] max-w-[12rem] disabled:opacity-60"
+                className="min-w-0 md:w-12 md:grow text-base sm:text-lg font-bold text-text leading-tight bg-input-bg border border-input-border rounded px-1.5 py-0.5 outline-none focus:ring-[3px] focus:ring-primary/[0.18] max-w-[12rem] disabled:opacity-60"
               />
-            ) : (
-              <div
-                className={`group flex items-center gap-1.5 min-w-0 ${isHost ? "cursor-pointer" : ""}`}
-                onClick={isHost ? () => { setRoomNameDraft(room.name); setEditingRoomName(true); } : undefined}
-                title={isHost ? t("editNameTooltip") : room.name}
+            ) : isHost ? (
+              <button
+                type="button"
+                className="group flex items-center gap-1.5 min-w-0 md:w-12 md:grow md:max-w-60 cursor-pointer text-left rounded-theme focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                onClick={() => { setRoomNameDraft(room.name); setEditingRoomName(true); }}
+                title={t("editNameTooltip")}
               >
-                <h2 className={`text-lg font-bold text-text leading-tight truncate max-w-[8rem] sm:max-w-[14rem] font-theme-display ${isHost ? "group-hover:text-primary transition" : ""}`}>
-                  {room.name}
-                </h2>
-                {isHost && <Icons.Pencil className="w-3 h-3 text-text-muted opacity-0 group-hover:opacity-70 transition shrink-0" />}
-              </div>
+                <span className={`${nameClass} group-hover:text-primary transition`}>{room.name}</span>
+                <Icons.Pencil className="w-3 h-3 text-text-muted opacity-60 md:opacity-0 md:group-hover:opacity-70 transition shrink-0" />
+              </button>
+            ) : (
+              <h2 className={`${nameClass} md:w-12 md:grow`} title={room.name}>{room.name}</h2>
             )}
-            <span className="text-xs font-mono text-text-dim shrink-0">{tn("roomId", { id: room.id })}</span>
-            {/* Online count + connection dot */}
-            <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0 text-xs text-text-muted">
-              <span className={`w-2 h-2 rounded-full transition-colors duration-200 ${status === 'connected' ? 'bg-success' : status === 'connecting' ? 'bg-accent animate-pulse' : 'bg-danger'}`} title={status} />
-              {t("onlineCount", { count: onlineCount })}
+            <span className="hidden sm:inline text-xs font-mono text-text-dim shrink-0" title={tn("roomId", { id: room.id })}>#{room.id}</span>
+            <span
+              className="inline-flex items-center gap-1 shrink-0 text-xs text-text-muted"
+              title={statusLabel}
+              aria-label={`${statusLabel} · ${t("onlineCount", { count: onlineCount })}`}
+            >
+              <span className={`w-2 h-2 rounded-full transition-colors duration-200 ${status === "connected" ? "bg-success" : status === "connecting" ? "bg-accent animate-pulse" : "bg-danger"}`} />
+              <span className="sm:hidden tabular-nums">{onlineCount}</span>
+              <span className="hidden sm:inline">{t("onlineCount", { count: onlineCount })}</span>
             </span>
             {room.frozen && (
               <span className="inline-flex items-center gap-1 text-[10px] bg-text-dim/15 text-text-dim px-1.5 py-0.5 rounded font-bold uppercase tracking-wider select-none shrink-0">
                 <Icons.Lock className="w-3 h-3" />{isHost ? t("frozenBadgeHost") : t("frozenBadge")}
               </span>
             )}
+            {isHost && (
+              <span className="md:hidden shrink-0 text-[10px] bg-accent/20 text-accent px-1.5 py-0.5 rounded font-bold uppercase tracking-wider select-none">
+                {hostLabel}
+              </span>
+            )}
           </div>
-          {isHost && (
-            <span className="md:hidden text-[10px] bg-accent/20 text-accent px-1.5 py-0.5 rounded font-bold uppercase tracking-wider select-none self-center">
-              {hostLabel}
-            </span>
-          )}
+          <Link
+            href="/"
+            className="md:hidden shrink-0 flex items-center justify-center w-9 h-9 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 rounded-theme border border-danger/30 bg-danger/5 text-danger hover:bg-danger/15 transition-colors"
+            title={t("leave")}
+            aria-label={t("leave")}
+          >
+            <Icons.LogOut className="w-[18px] h-[18px]" />
+          </Link>
         </div>
-        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 pl-1 pr-6 py-0.5 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] md:overflow-visible md:mx-0 md:pl-0 md:pr-0 md:py-0 md:[mask-image:none] md:flex-wrap items-center gap-1 md:gap-1.5">
           {/* Group 1: common controls (host + player) — icon bar */}
-          <button
+          <ToolButton
             onClick={() => setShowCharacter(!showCharacter)}
             className={`${iconBtn} ${showCharacter ? iconNavActive : iconNavIdle}`}
             title={`${t("tooltipCharacter")} · ${nickname}${missingCount > 0 ? ` · ${missingTooltip}` : ""} (${formatHotkey("KeyC")})`}
-            aria-label={`${t("tooltipCharacter")}${missingCount > 0 ? ` · ${missingTooltip}` : ""}`}
             aria-pressed={showCharacter}
           >
             <Icons.User className="w-[18px] h-[18px]" />
             {missingCount > 0 && (
-              <span key={missingCount} className="absolute -top-1 -right-1 bg-danger text-bg text-[9px] font-bold min-w-4.5 h-4.5 px-1 rounded-full flex items-center justify-center badge-in shadow-md"
+              <span key={missingCount} className="absolute -top-1 -right-1 bg-danger text-danger-foreground text-[9px] font-bold min-w-4.5 h-4.5 px-1 rounded-full flex items-center justify-center badge-in shadow-md"
                 aria-hidden="true">
                 {missingCount > 9 ? "9+" : missingCount}
               </span>
             )}
-          </button>
-          <button
+          </ToolButton>
+          <ToolButton
             onClick={onToggleInventory}
             className={`${iconBtn} ${showInventory ? iconNavActive : iconNavIdle}`}
             title={`${t("tooltipInventory")} (${formatHotkey("KeyB")})`}
@@ -292,20 +338,20 @@ export function RoomTopBar({
           >
             <Icons.Package className="w-[18px] h-[18px]" />
             {unreadItems > 0 && (
-              <span key={unreadItems} className="absolute -top-1 -right-1 bg-danger text-white text-[9px] font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center badge-in shadow-md">
+              <span key={unreadItems} className="absolute -top-1 -right-1 bg-danger text-danger-foreground text-[9px] font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center badge-in shadow-md">
                 {unreadItems > 9 ? "9+" : unreadItems}
               </span>
             )}
-          </button>
-          <button
+          </ToolButton>
+          <ToolButton
             onClick={() => setShowNotebook(!showNotebook)}
             className={`${iconBtn} ${showNotebook ? iconNavActive : iconNavIdle}`}
             title={`${t("tooltipNotebook")} (${formatHotkey("KeyN")})`}
             aria-pressed={showNotebook}
           >
             <Icons.NotebookPen className="w-[18px] h-[18px]" />
-          </button>
-          <button
+          </ToolButton>
+          <ToolButton
             onClick={() => setShowEvents(!showEvents)}
             className={`${iconBtn} ${showEvents ? iconAccentActive : iconAccentIdle}`}
             title={`${t("tooltipEvents")} (${formatHotkey("KeyV")})`}
@@ -313,38 +359,26 @@ export function RoomTopBar({
           >
             <Icons.Flag className="w-[18px] h-[18px]" />
             {unreadEvents > 0 && (
-              <span key={unreadEvents} className="absolute -top-1 -right-1 bg-danger text-white text-[9px] font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center badge-in shadow-md">
+              <span key={unreadEvents} className="absolute -top-1 -right-1 bg-danger text-danger-foreground text-[9px] font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center badge-in shadow-md">
                 {unreadEvents > 9 ? "9+" : unreadEvents}
               </span>
             )}
-          </button>
-          <button
-            onClick={onToggleSidebar}
-            className={`${iconBtn} ${!sidebarCollapsed ? iconNavActive : iconNavIdle}`}
-            title={`${sidebarCollapsed ? t("tooltipExpandDm") : t("tooltipCollapseSidebar")} (${formatHotkey("KeyM")})`}
-            aria-pressed={!sidebarCollapsed}
-          >
-            <Icons.Users className="w-[18px] h-[18px]" />
-            {totalUnread > 0 && (
-              <span key={totalUnread} className="absolute -top-1 -right-1 bg-danger text-white text-[9px] font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center badge-in">
-                {totalUnread > 9 ? "9+" : totalUnread}
-              </span>
-            )}
-          </button>
+          </ToolButton>
+          {sidebarToggle(false)}
 
           {/* Group 2: 系统菜单 (gear) — common */}
           <ToolDivider />
-          <div className="relative" ref={sysRef}>
-            <button
-              onClick={() => { setShowSystemMenu(!showSystemMenu); setShowAiMenu(false); }}
+          <div className="relative shrink-0" ref={sysRef}>
+            <ToolButton
+              onClick={() => { closeOtherMenus("system"); setShowSystemMenu(!showSystemMenu); }}
               className={`${iconBtn} ${showSystemMenu ? iconActive : iconIdle}`}
               title={t("tooltipSystem")}
-              aria-pressed={showSystemMenu}
+              aria-expanded={showSystemMenu}
             >
               <Icons.Settings className="w-[18px] h-[18px]" />
-            </button>
+            </ToolButton>
             {showSystemMenu && (
-              <ViewportPopover anchorRef={sysRef} onClose={() => setShowSystemMenu(false)} className="bg-surface border border-border rounded-lg shadow-xl py-1.5 overlay-pop" onClick={() => setShowSystemMenu(false)}>
+              <ViewportPopover anchorRef={sysRef} onClose={() => setShowSystemMenu(false)} className="bg-surface theme-border rounded-theme shadow-xl py-1.5 overlay-pop" onClick={() => setShowSystemMenu(false)}>
                 <button onClick={() => { setShowMembers(true); }}
                   className="w-full text-left flex items-center gap-2.5 px-4 py-2 text-sm text-text hover:bg-surface-alt transition">
                   <Icons.Users className="w-4 h-4" /> {t("menuMembers")} <span className="ml-auto text-xs text-text-muted">{playerCount + botCount}</span>
@@ -411,14 +445,13 @@ export function RoomTopBar({
           {isHost && (
             <>
               <ToolDivider />
-              <span className="inline-flex items-center h-9 px-2.5 rounded-theme border border-accent/50 text-accent text-xs font-bold tracking-wide select-none shrink-0">
+              <span className="hidden md:inline-flex items-center h-9 px-1.5 lg:px-2.5 rounded-theme border border-accent/50 text-accent text-xs font-bold tracking-wide select-none shrink-0">
                 {hostLabel}
               </span>
-              <button
+              <ToolButton
                 onClick={() => setShowHostSheets(!showHostSheets)}
                 className={`${iconBtn} ${showHostSheets ? iconAccentActive : iconAccentIdle}`}
                 title={`${tChar("overviewTooltip")}${incompleteMembers > 0 ? ` · ${tChar("overviewIncompleteBadge", { count: incompleteMembers })}` : ""}`}
-                aria-label={`${tChar("overviewTooltip")}${incompleteMembers > 0 ? ` · ${tChar("overviewIncompleteBadge", { count: incompleteMembers })}` : ""}`}
                 aria-pressed={showHostSheets}
               >
                 <IdCard className="w-[18px] h-[18px]" />
@@ -428,20 +461,20 @@ export function RoomTopBar({
                     {incompleteMembers > 9 ? "9+" : incompleteMembers}
                   </span>
                 )}
-              </button>
+              </ToolButton>
               {checkMenuModes.length > 1 ? (
                 /* Multi-mode rule (e.g. COC): a 检定 dropdown enumerating the
                    rule's exposed modes. Each row uses the static UI mapping
                    from CHECK_MODE_UI. */
-                <div className="relative" ref={checkRef}>
-                  <button
-                    onClick={() => setShowCheckMenu(!showCheckMenu)}
+                <div className="relative shrink-0" ref={checkRef}>
+                  <ToolButton
+                    onClick={() => { closeOtherMenus("check"); setShowCheckMenu(!showCheckMenu); }}
                     className={`${iconBtn} ${checkMode || showCheckMenu ? iconAccentActive : iconAccentIdle}`}
                     title={`${t("tooltipCheck")} (${formatHotkey("KeyK")})`}
-                    aria-pressed={!!checkMode || showCheckMenu}
+                    aria-expanded={showCheckMenu}
                   >
                     <Icons.Crosshair className="w-[18px] h-[18px]" />
-                  </button>
+                  </ToolButton>
                   {showCheckMenu && (
                       <ViewportPopover anchorRef={checkRef} onClose={() => setShowCheckMenu(false)} className="bg-surface theme-border rounded-theme shadow-xl p-1.5 overlay-pop" onClick={() => setShowCheckMenu(false)}>
                         <div className="px-2.5 pt-1.5 pb-2 text-[11px] font-bold text-text-dim uppercase tracking-wider select-none">
@@ -473,28 +506,27 @@ export function RoomTopBar({
                 </div>
               ) : checkMenuModes.length === 1 ? (
                 /* Single-mode rule (basic): a single direct 发起检定 button. */
-                <button
+                <ToolButton
                   onClick={() => setCheckMode(checkMode === "check" ? null : "check")}
                   className={`${iconBtn} ${checkMode === "check" ? iconAccentActive : iconAccentIdle}`}
                   title={`${t("tooltipCheck")} (${formatHotkey("KeyK")})`}
                   aria-pressed={checkMode === "check"}
                 >
                   <Icons.Crosshair className="w-[18px] h-[18px]" />
-                </button>
+                </ToolButton>
               ) : null /* No-check rule (triangle): hide the button entirely. */}
-              <div className="relative" ref={itemMenuRef}>
-                <button
-                  onClick={() => { setShowItemMenu(!showItemMenu); setShowAiMenu(false); setShowSystemMenu(false); }}
-                  className={`relative flex items-center justify-center gap-1 h-9 px-2 rounded-theme border transition-colors cursor-pointer ${showItemManager || showItemMenu ? iconPrimaryActive : iconPrimaryIdle}`}
+              <div className="relative shrink-0" ref={itemMenuRef}>
+                <ToolButton
+                  onClick={() => { closeOtherMenus("item"); setShowItemMenu(!showItemMenu); }}
+                  className={`${iconBtn} ${showItemManager || showItemMenu ? iconPrimaryActive : iconPrimaryIdle}`}
                   title={t("tooltipItemEvent")}
-                  aria-pressed={showItemMenu}
+                  aria-expanded={showItemMenu}
                 >
                   <Icons.ClipboardList className="w-[18px] h-[18px]" />
-                  <Icons.ChevronDown className={`w-3.5 h-3.5 transition-transform ${showItemMenu ? "rotate-180" : ""}`} />
                   {!eventBadgeSeen && (
                     <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-accent" aria-hidden="true" />
                   )}
-                </button>
+                </ToolButton>
                 {showItemMenu && (
                   <ViewportPopover anchorRef={itemMenuRef} onClose={() => setShowItemMenu(false)} className="bg-surface theme-border rounded-theme shadow-xl p-1.5 overlay-pop" onClick={() => setShowItemMenu(false)}>
                     <button onClick={() => setShowItemManager(true)}
@@ -525,25 +557,25 @@ export function RoomTopBar({
                   </ViewportPopover>
                 )}
               </div>
-              <button
+              <ToolButton
                 onClick={() => setShowTimeline(!showTimeline)}
                 className={`${iconBtn} ${showTimeline ? iconAccentActive : iconAccentIdle}`}
                 title={`${t("tooltipTimeline")} (${formatHotkey("KeyT")})`}
                 aria-pressed={showTimeline}
               >
                 <Icons.Sunrise className="w-[18px] h-[18px]" />
-              </button>
-              <div className="relative" ref={aiRef}>
-                <button
-                  onClick={() => { setShowAiMenu(!showAiMenu); setShowSystemMenu(false); }}
+              </ToolButton>
+              <div className="relative shrink-0" ref={aiRef}>
+                <ToolButton
+                  onClick={() => { closeOtherMenus("ai"); setShowAiMenu(!showAiMenu); }}
                   className={`${iconBtn} ${showAiMenu ? iconAiActive : iconAiIdle}`}
                   title={t("tooltipAiMenu")}
-                  aria-pressed={showAiMenu}
+                  aria-expanded={showAiMenu}
                 >
                   <Icons.Bot className="w-[18px] h-[18px]" />
-                </button>
+                </ToolButton>
                 {showAiMenu && (
-                    <ViewportPopover anchorRef={aiRef} onClose={() => setShowAiMenu(false)} className="bg-surface border border-border rounded-lg shadow-xl py-1.5 overlay-pop" onClick={() => setShowAiMenu(false)}>
+                    <ViewportPopover anchorRef={aiRef} onClose={() => setShowAiMenu(false)} className="bg-surface theme-border rounded-theme shadow-xl py-1.5 overlay-pop" onClick={() => setShowAiMenu(false)}>
                       <button onClick={() => setShowAiImport(true)}
                         className="w-full text-left flex items-center gap-2.5 px-4 py-2 text-sm text-ai hover:bg-surface-alt transition">
                         <Icons.Download className="w-4 h-4" /> {t("btnImport")}
@@ -562,11 +594,12 @@ export function RoomTopBar({
           <ToolDivider />
           <Link
             href="/"
-            className="flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-theme border border-danger/30 bg-danger/5 text-danger hover:bg-danger/15 text-xs font-bold transition-colors cursor-pointer shrink-0"
+            className="hidden md:flex items-center justify-center gap-1.5 md:max-lg:w-9 h-9 md:max-lg:[@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 lg:px-3 rounded-theme border border-danger/30 bg-danger/5 text-danger hover:bg-danger/15 text-xs font-bold transition-colors cursor-pointer shrink-0"
             title={t("leave")}
+            aria-label={t("leave")}
           >
             <Icons.LogOut className="w-4 h-4" />
-            <span className="hidden sm:inline">{t("leave")}</span>
+            <span className="hidden lg:inline">{t("leave")}</span>
           </Link>
         </div>
       </div>

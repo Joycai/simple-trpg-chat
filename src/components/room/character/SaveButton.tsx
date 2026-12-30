@@ -21,14 +21,14 @@ export function SaveButton({ status, onClick, idleLabel, className = "" }: SaveB
   return (
     <button onClick={onClick}
       disabled={status === "saving"}
-      className={`text-white py-2 rounded-theme font-bold text-sm cursor-pointer transition flex items-center justify-center gap-1 ${className} ${
-        status === "success" ? "bg-success" :
-        status === "error" ? "bg-danger" :
-        "bg-primary hover:bg-primary-hover"
+      className={`py-2 rounded-theme font-bold text-sm cursor-pointer transition flex items-center justify-center gap-1 ${className} ${
+        status === "success" ? "bg-success text-success-foreground" :
+        status === "error" ? "bg-danger text-danger-foreground" :
+        "bg-primary text-primary-foreground hover:bg-primary-hover"
       }`}>
       {status === "saving" ? (
         <>
-          <span className="animate-spin inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full mr-1" />
+          <span className="animate-spin inline-block w-4 h-4 border-2 border-current/30 border-t-current rounded-full mr-1" />
           {t("saving")}
         </>
       ) : status === "success" ? (

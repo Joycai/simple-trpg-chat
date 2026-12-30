@@ -10,6 +10,7 @@ import { useRoomRule } from "@/components/shared/host-label";
 import { useTranslations } from "next-intl";
 import { isRollCommand, normalizeRollCommand } from "@/lib/commands/roll-command";
 import { recordRollCommand, useRecentRollCommands } from "@/components/room/hooks/useRecentRollCommands";
+import { isImeComposing } from "@/lib/ui/ime";
 import { CHAT_INPUT_ATTR, TOGGLE_DICE_EVENT, TOGGLE_QUICK_CHECK_EVENT } from "@/lib/ui/hotkeys";
 
 interface MentionTarget {
@@ -44,12 +45,11 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
   // → no button, no panel, no hotkey response.
   const quickCheckSpec = useRoomRule().capabilities.quickCheckPanel;
   const [message, setMessage] = useState("");
-  const [showDice, setShowDice] = useState(false);
-  const [showQuickCheck, setShowQuickCheck] = useState(false);
+  const [activePopover, setActivePopover] = useState<null | "dice" | "quickCheck" | "stickers">(null);
   /** Last expression built in the dice panel, offered back as a "↺ 上次" preset. */
   const [lastRollExpression, setLastRollExpression] = useState<string | undefined>(undefined);
   const recentRolls = useRecentRollCommands(roomId);
-  const [_mentionQuery, setMentionQuery] = useState("");
+  const [dismissedAtIndex, setDismissedAtIndex] = useState<number | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
 
   // Private chat states
@@ -60,11 +60,15 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  // Sticker picker
-  const [showStickers, setShowStickers] = useState(false);
-
+  const composerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+
+  const focusInputIfFinePointer = () => {
+    if (typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches) {
+      inputRef.current?.focus();
+    }
+  };
 
   // Sync isPrivate with isPrivateLocked prop
   useEffect(() => {
@@ -74,7 +78,7 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
   }, [isPrivateLocked]);
 
   useEffect(() => {
-    inputRef.current?.focus();
+    focusInputIfFinePointer();
   }, []);
 
   // Alt+R / Alt+Q (useRoomHotkeys) ask for the dice / quick-check panel via
@@ -83,13 +87,11 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
   useEffect(() => {
     if (readOnly) return;
     const onToggleDice = () => {
-      setShowDice((v) => !v);
-      setShowQuickCheck(false);
+      setActivePopover((current) => current === "dice" ? null : "dice");
     };
     const onToggleQuickCheck = () => {
       if (!quickCheckSpec) return;
-      setShowQuickCheck((v) => !v);
-      setShowDice(false);
+      setActivePopover((current) => current === "quickCheck" ? null : "quickCheck");
     };
     window.addEventListener(TOGGLE_DICE_EVENT, onToggleDice);
     window.addEventListener(TOGGLE_QUICK_CHECK_EVENT, onToggleQuickCheck);
@@ -124,15 +126,20 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
       .slice(0, 5);
   }, [mentionMatch, mentions]);
 
+  const visibleMentions = mentionMatch && mentionMatch.start !== dismissedAtIndex ? filteredMentions : [];
+  if (dismissedAtIndex !== null && mentionMatch?.start !== dismissedAtIndex) {
+    setDismissedAtIndex(null);
+  }
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMentionIndex(0);
-  }, [mentionMatch?.query]);
+  }, [mentionMatch?.query, mentionMatch?.start]);
 
   const applyMention = (nickname: string) => {
     if (!mentionMatch) return;
     setMessage(message.slice(0, mentionMatch.start) + `@${nickname} `);
-    setMentionQuery("");
+    setDismissedAtIndex(null);
     inputRef.current?.focus();
   };
 
@@ -147,22 +154,23 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
       if (!quickCommands.includes(normalized)) recordRollCommand(roomId, normalized);
     }
 
-
     // If not locked to a specific tab, but private mode is toggled, ensure target is selected
     let finalTargetId = privateTargetId;
     if (!isPrivateLocked && isPrivate && !finalTargetId) {
-       if (mentions.length > 0) finalTargetId = mentions[0].id;
+      if (!mentions.length) return;
+      finalTargetId = mentions[0].id;
     }
 
     onSendMessage(trimmed, "text", undefined, isPrivate, finalTargetId || undefined);
     setMessage("");
-    
+    setDismissedAtIndex(null);
+
     // If not locked, auto-exit private mode after sending
     if (!isPrivateLocked) {
       setIsPrivate(false);
       setPrivateTargetId(null);
     }
-    inputRef.current?.focus();
+    focusInputIfFinePointer();
   };
 
   const insertQuick = (cmd: string) => {
@@ -171,15 +179,16 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (filteredMentions.length > 0) {
-      if (e.key === "Tab" || (e.key === "Enter" && filteredMentions.length > 0)) {
+    if (isImeComposing(e)) return;
+    if (!activePopover && mentionMatch && visibleMentions.length > 0) {
+      if (e.key === "Tab" || e.key === "Enter") {
         e.preventDefault();
-        applyMention(filteredMentions[mentionIndex].nickname);
+        applyMention((visibleMentions[mentionIndex] ?? visibleMentions[0]).nickname);
         return;
       }
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setMentionIndex(i => Math.min(i + 1, filteredMentions.length - 1));
+        setMentionIndex(i => Math.min(i + 1, visibleMentions.length - 1));
         return;
       }
       if (e.key === "ArrowUp") {
@@ -188,13 +197,13 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
         return;
       }
       if (e.key === "Escape") {
-        setMentionQuery("");
+        e.preventDefault();
+        setDismissedAtIndex(mentionMatch.start);
         return;
       }
     }
 
     if (e.key === "Enter" && !e.shiftKey) {
-      if (e.nativeEvent.isComposing) return;
       e.preventDefault();
       handleSend();
     }
@@ -217,7 +226,7 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
     onSendMessage(`.${hidden ? "rh" : "r"} ${expression}`, "text", undefined, isPrivate, finalTargetId || undefined);
     // The panel closes itself (animated) after rolling — unmounting it here
     // would cut its exit transition off.
-    inputRef.current?.focus();
+    focusInputIfFinePointer();
   };
 
   /**
@@ -232,7 +241,7 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
     }
     onSendMessage(command, "text", undefined, isPrivate, finalTargetId || undefined);
     // The panel closes itself (animated) after rolling.
-    inputRef.current?.focus();
+    focusInputIfFinePointer();
   };
 
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -285,7 +294,7 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
       setUploadError(err instanceof Error ? err.message : t("imageUploadFailed"));
     } finally {
       setUploading(false);
-      inputRef.current?.focus();
+      focusInputIfFinePointer();
     }
   };
 
@@ -311,7 +320,7 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
       setIsPrivate(false);
       setPrivateTargetId(null);
     }
-    inputRef.current?.focus();
+    focusInputIfFinePointer();
     return true;
   };
 
@@ -325,39 +334,42 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
   }
 
   return (
-    <div className="relative">
-      {showStickers && (
-        <div className="absolute bottom-full left-0 mb-2 z-30">
-          <StickerPicker onPick={handleStickerPick} onClose={() => setShowStickers(false)} />
-        </div>
-      )}
-      {/* Dice panel */}
-      {showDice && (
-        <div className="absolute bottom-full left-0 right-0 mb-2 z-10">
-          <DiceRoller
-            onRoll={handleDiceRoll}
-            onClose={() => setShowDice(false)}
-            defaultExpression={defaultRollExpression}
-            lastExpression={lastRollExpression}
-          />
-        </div>
-      )}
-
-      {/* Quick-check panel (rule-gated — see quickCheckSpec) */}
-      {showQuickCheck && quickCheckSpec && (
-        <div className="absolute bottom-full left-0 right-0 mb-2 z-10">
-          <QuickCheckPanel
-            roomId={roomId}
-            onSubmit={handleQuickCheck}
-            onClose={() => setShowQuickCheck(false)}
-          />
+    <div ref={composerRef} className="relative">
+      {/* On short landscape screens the two-row composer can occupy more
+          than 38dvh. Subtract its full height (100% of this containing block)
+          and leave space for the shell padding, popover gap and top inset. */}
+      {activePopover && (
+        <div className={`absolute bottom-full left-0 mb-2 flex flex-col max-h-[calc(100dvh-100%-2rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] ${
+          activePopover === "stickers" ? "z-30" : "right-0 z-10"
+        }`}>
+          {activePopover === "stickers" && (
+            <StickerPicker
+              onPick={handleStickerPick}
+              onClose={() => setActivePopover((current) => current === "stickers" ? null : current)}
+            />
+          )}
+          {activePopover === "dice" && (
+            <DiceRoller
+              onRoll={handleDiceRoll}
+              onClose={() => setActivePopover((current) => current === "dice" ? null : current)}
+              defaultExpression={defaultRollExpression}
+              lastExpression={lastRollExpression}
+            />
+          )}
+          {activePopover === "quickCheck" && quickCheckSpec && (
+            <QuickCheckPanel
+              roomId={roomId}
+              onSubmit={handleQuickCheck}
+              onClose={() => setActivePopover((current) => current === "quickCheck" ? null : current)}
+            />
+          )}
         </div>
       )}
 
       {/* @mention autocomplete */}
-      {filteredMentions.length > 0 && (
-        <div className="absolute bottom-full left-0 mb-1 z-20 bg-surface border border-border rounded-theme shadow-lg py-1 min-w-[200px]">
-          {filteredMentions.map((m, i) => (
+      {!activePopover && visibleMentions.length > 0 && (
+        <div className="absolute bottom-full left-0 mb-1 z-20 bg-surface border border-border rounded-theme shadow-lg py-1 min-w-[200px] max-w-full">
+          {visibleMentions.map((m, i) => (
             <button
               key={m.id + "-" + i}
               onClick={() => applyMention(m.nickname)}
@@ -368,7 +380,7 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
               <span className="shrink-0 inline-flex items-center">
                 {m.isBot ? (m.isBotDisabled ? <Icons.Ban className="w-3.5 h-3.5" /> : m.isProviderError ? <Icons.AlertTriangle className="w-3.5 h-3.5" /> : <Icons.Bot className="w-3.5 h-3.5" />) : <Icons.User className="w-3.5 h-3.5" />}
               </span>
-              <span className="font-mono flex-1 text-left">@{m.nickname}</span>
+              <span className="font-mono flex-1 truncate text-left">@{m.nickname}</span>
               {m.isBot && m.isBotDisabled && (
                 <span className="text-[9px] px-1 rounded-sm bg-danger/10 text-danger border border-danger/20 select-none scale-90 shrink-0 inline-flex items-center gap-0.5">
                   <Icons.Ban className="w-2.5 h-2.5" /> {tRoom("tagDisabled")}
@@ -388,15 +400,15 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
       )}
 
       {/* Private Chat Target Selector (Only show if manually toggled, not locked to tab) */}
-      {!isPrivateLocked && isPrivate && (
-        <div className="absolute bottom-full left-12 mb-2 z-10 animate-in slide-in-from-bottom-2">
+      {!isPrivateLocked && isPrivate && !activePopover && visibleMentions.length === 0 && (
+        <div className="absolute bottom-full left-0 right-0 sm:right-auto sm:left-0 max-w-full mb-2 z-10 animate-in slide-in-from-bottom-2">
           <div className="bg-private-bg border border-private-border rounded-theme shadow-lg p-2 flex items-center gap-2">
             <span className="text-[10px] font-bold text-accent uppercase tracking-wider ml-1">{t("privateChatTarget")}</span>
             <ThemedSelect
               value={privateTargetId || ""}
               onChange={(e) => setPrivateTargetId(Number(e.target.value))}
-              wrapperClassName="w-auto"
-              className="w-auto bg-surface border-private-border rounded px-2 py-1 pr-7 text-xs focus:ring-1 focus:ring-accent focus:border-private-border"
+              wrapperClassName="min-w-0 flex-1"
+              className="truncate bg-surface border-private-border rounded px-2 py-1 pr-7 text-xs focus:ring-1 focus:ring-accent focus:border-private-border"
               chevronClassName="w-3 h-3 right-1.5"
             >
               <option value="" disabled>{t("selectMember")}</option>
@@ -432,13 +444,13 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
       )}
 
       {/* Quick command chips */}
-      <div className="flex flex-wrap items-center gap-1.5 mb-2">
+      <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 mb-2">
         {quickCommands.map((cmd) => (
           <button
             key={cmd}
             type="button"
             onClick={() => insertQuick(cmd)}
-            className="px-2.5 py-1 rounded-theme border border-primary/30 bg-primary/5 text-primary text-xs font-theme-mono hover:bg-primary/15 transition cursor-pointer"
+            className="shrink-0 px-2.5 py-1 rounded-theme border border-primary/30 bg-primary/5 text-primary text-xs font-theme-mono hover:bg-primary/15 transition cursor-pointer"
           >
             {cmd}
           </button>
@@ -451,7 +463,7 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
             type="button"
             onClick={() => insertQuick(cmd)}
             title={t("recentRollChip")}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-theme border border-border bg-surface-alt text-text-muted text-xs font-theme-mono hover:bg-primary/10 hover:text-primary transition cursor-pointer"
+            className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-theme border border-border bg-surface-alt text-text-muted text-xs font-theme-mono hover:bg-primary/10 hover:text-primary transition cursor-pointer"
           >
             <Icons.Clock className="w-3 h-3" />
             {cmd}
@@ -462,102 +474,116 @@ export function ChatInput({ onSendMessage, roomId, mentions = [], isPrivateLocke
       {/* Input row */}
       {/* Private-mode toggle recolors the border and ring — 200ms: a color
           change on a control this visible should track the toggle, not trail it. */}
-      <div className={`grid grid-cols-[repeat(5,minmax(0,1fr))_auto] sm:flex items-end gap-1.5 bg-input-bg border rounded-theme p-2 shadow-sm transition-[border-color,box-shadow] duration-200 ${
+      <div className={`flex flex-col sm:flex-row sm:items-end gap-1.5 bg-input-bg border rounded-theme p-2 shadow-sm transition-[border-color,box-shadow] duration-200 ${
         isPrivate ? "border-private-border ring-2 ring-private-border/20" : "border-input-border"
       }`}>
-        {quickCheckSpec && (
+        <div className="flex items-end gap-1.5 sm:contents">
+          <textarea
+            ref={inputRef}
+            {...{ [CHAT_INPUT_ATTR]: "" }}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={isPrivate ? t("whisperingPlaceholder") : t("inputPlaceholder")}
+            className="flex-1 min-w-0 px-2 py-2 border-0 outline-none text-base sm:text-sm bg-transparent text-text resize-none overflow-y-auto max-h-32 min-h-[36px] sm:order-2"
+            enterKeyHint="send"
+            rows={1}
+          />
+
           <button
-            onClick={() => { setShowQuickCheck((v) => !v); setShowDice(false); }}
-            className={`flex items-center justify-center w-9 h-9 rounded-theme transition active:scale-95 shrink-0 ${
-              showQuickCheck ? "bg-accent text-accent-foreground" : "bg-transparent text-text-muted hover:bg-surface-alt hover:text-text"
+            onClick={handleSend}
+            disabled={!message.trim() || (!isPrivateLocked && isPrivate && !privateTargetId)}
+            title={t("send")}
+            aria-label={t("send")}
+            className={`sm:order-4 flex items-center justify-center w-10 h-10 rounded-theme font-bold transition active:scale-95 shrink-0 shadow-[var(--theme-glow)] ${
+              isPrivate
+                ? "bg-accent hover:bg-accent-hover text-accent-foreground"
+                : "bg-primary hover:bg-primary-hover disabled:bg-text-dim disabled:shadow-none text-primary-foreground"
             }`}
-            title={t("btnQuickCheckTooltip")}
-            aria-label={t("btnQuickCheckTooltip")}
           >
-            <Icons.Target className="w-[18px] h-[18px]" />
+            <Icons.Send className="w-[18px] h-[18px]" />
           </button>
-        )}
-        <textarea
-          ref={inputRef}
-          {...{ [CHAT_INPUT_ATTR]: "" }}
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={isPrivate ? t("whisperingPlaceholder") : t("inputPlaceholder")}
-          className="col-start-1 col-span-5 row-start-1 min-w-0 w-full sm:w-auto sm:flex-1 px-2 py-2 border-0 outline-none text-base sm:text-sm bg-transparent text-text resize-none overflow-y-auto max-h-32 min-h-[36px]"
-          rows={1}
-        />
-
-        <button
-          onClick={() => imageInputRef.current?.click()}
-          disabled={uploading}
-          className="flex items-center justify-center w-9 h-9 rounded-theme transition active:scale-95 shrink-0 bg-transparent text-text-muted hover:bg-surface-alt hover:text-text disabled:opacity-50"
-          title={t("btnImageTooltip")}
-          aria-label={t("btnImageTooltip")}
-        >
-          {uploading
-            ? <Icons.Loader2 className="w-[18px] h-[18px] animate-spin" />
-            : <Icons.ImagePlus className="w-[18px] h-[18px]" />}
-        </button>
-        <input
-          ref={imageInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleImageSelect}
-          className="hidden"
-        />
-
-        <div className="relative shrink-0">
+        </div>
+        <div className="flex items-center gap-1 sm:contents">
+          {quickCheckSpec && (
+            <button
+              data-composer-trigger
+              onClick={() => setActivePopover((current) => current === "quickCheck" ? null : "quickCheck")}
+              className={`sm:order-1 flex items-center justify-center w-9 h-9 rounded-theme transition active:scale-95 shrink-0 ${
+                activePopover === "quickCheck" ? "bg-accent text-accent-foreground" : "bg-transparent text-text-muted hover:bg-surface-alt hover:text-text"
+              }`}
+              title={t("btnQuickCheckTooltip")}
+              aria-label={t("btnQuickCheckTooltip")}
+            >
+              <Icons.Target className="w-[18px] h-[18px]" />
+            </button>
+          )}
           <button
-            onClick={() => setShowStickers((v) => !v)}
-            className={`flex items-center justify-center w-9 h-9 rounded-theme transition active:scale-95 ${
-              showStickers ? "bg-accent text-accent-foreground" : "bg-transparent text-text-muted hover:bg-surface-alt hover:text-text"
+            data-composer-trigger
+            onClick={() => {
+              setActivePopover(null);
+              imageInputRef.current?.click();
+            }}
+            disabled={uploading}
+            className="sm:order-3 flex items-center justify-center w-9 h-9 rounded-theme transition active:scale-95 shrink-0 bg-transparent text-text-muted hover:bg-surface-alt hover:text-text disabled:opacity-50"
+            title={t("btnImageTooltip")}
+            aria-label={t("btnImageTooltip")}
+          >
+            {uploading
+              ? <Icons.Loader2 className="w-[18px] h-[18px] animate-spin" />
+              : <Icons.ImagePlus className="w-[18px] h-[18px]" />}
+          </button>
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleImageSelect}
+            className="hidden"
+          />
+
+          <button
+            data-composer-trigger
+            onClick={() => setActivePopover((current) => current === "stickers" ? null : "stickers")}
+            className={`sm:order-3 flex items-center justify-center w-9 h-9 rounded-theme transition active:scale-95 shrink-0 ${
+              activePopover === "stickers" ? "bg-accent text-accent-foreground" : "bg-transparent text-text-muted hover:bg-surface-alt hover:text-text"
             }`}
             title={t("btnStickerTooltip")}
             aria-label={t("btnStickerTooltip")}
           >
             <Icons.Smile className="w-[18px] h-[18px]" />
           </button>
-        </div>
 
-        <button
-          onClick={() => { setShowDice(!showDice); setShowQuickCheck(false); }}
-          className={`flex items-center justify-center w-9 h-9 rounded-theme transition active:scale-95 shrink-0 ${
-            showDice ? "bg-accent text-accent-foreground" : "bg-transparent text-text-muted hover:bg-surface-alt hover:text-text"
-          }`}
-          title={t("btnRollTooltip")}
-          aria-label={t("btnRollTooltip")}
-        >
-          <Icons.Dices className="w-[18px] h-[18px]" />
-        </button>
-
-        {!isPrivateLocked && (
           <button
-            onClick={() => setIsPrivate(!isPrivate)}
-            className={`flex items-center justify-center w-9 h-9 rounded-theme transition active:scale-95 shrink-0 ${
-              isPrivate ? "bg-private-bg text-accent border border-private-border" : "bg-transparent text-text-muted hover:bg-surface-alt hover:text-text"
+            data-composer-trigger
+            onClick={() => setActivePopover((current) => current === "dice" ? null : "dice")}
+            className={`sm:order-3 flex items-center justify-center w-9 h-9 rounded-theme transition active:scale-95 shrink-0 ${
+              activePopover === "dice" ? "bg-accent text-accent-foreground" : "bg-transparent text-text-muted hover:bg-surface-alt hover:text-text"
             }`}
-            title={t("btnPrivateTooltip")}
-            aria-label={t("btnPrivateTooltip")}
-            aria-pressed={isPrivate}
+            title={t("btnRollTooltip")}
+            aria-label={t("btnRollTooltip")}
           >
-            <Icons.MessageSquareLock className="w-[18px] h-[18px]" />
+            <Icons.Dices className="w-[18px] h-[18px]" />
           </button>
-        )}
 
-        <button
-          onClick={handleSend}
-          disabled={!message.trim() || (!isPrivateLocked && isPrivate && !privateTargetId)}
-          title={t("send")}
-          aria-label={t("send")}
-          className={`col-start-6 row-start-1 flex items-center justify-center w-10 h-10 rounded-theme font-bold transition active:scale-95 shrink-0 shadow-[var(--theme-glow)] ${
-            isPrivate
-              ? "bg-accent hover:bg-accent-hover text-accent-foreground"
-              : "bg-primary hover:bg-primary-hover disabled:bg-text-dim disabled:shadow-none text-primary-foreground"
-          }`}
-        >
-          <Icons.Send className="w-[18px] h-[18px]" />
-        </button>
+          {!isPrivateLocked && (
+            <button
+              data-composer-trigger
+              onClick={() => {
+                setActivePopover(null);
+                setPrivateTargetId(isPrivate ? null : privateTargetId ?? mentions[0]?.id ?? null);
+                setIsPrivate(!isPrivate);
+              }}
+              className={`sm:order-3 flex items-center justify-center w-9 h-9 rounded-theme transition active:scale-95 shrink-0 ${
+                isPrivate ? "bg-private-bg text-accent border border-private-border" : "bg-transparent text-text-muted hover:bg-surface-alt hover:text-text"
+              }`}
+              title={t("btnPrivateTooltip")}
+              aria-label={t("btnPrivateTooltip")}
+              aria-pressed={isPrivate}
+            >
+              <Icons.MessageSquareLock className="w-[18px] h-[18px]" />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

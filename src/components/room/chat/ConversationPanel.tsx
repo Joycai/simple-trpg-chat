@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { getRandomColorForUser, getContrastColor } from "@/lib/ui/avatar-colors";
-import { useClickOutside } from "@/lib/ui/useClickOutside";
+import { ViewportPopover } from "@/components/shared/ViewportPopover";
 import { Icons } from "@/components/shared/icons";
 import { useHostLabel } from "@/components/shared/host-label";
 import { RESOURCE_ICON, DEFAULT_RESOURCE_COLOR } from "@/components/room/character/resource-visuals";
@@ -43,6 +43,7 @@ interface ConversationPanelProps {
   hostId: number;
   width: number;
   collapsed: boolean;
+  onCloseDrawer?: () => void;
   /** Suppresses the width/transform transition while the user drags the resize handle. */
   resizing?: boolean;
 }
@@ -60,14 +61,21 @@ export function ConversationPanel({
   userId,
   hostId,
   collapsed,
+  onCloseDrawer,
   resizing = false,
 }: ConversationPanelProps) {
   const t = useTranslations("room");
   const tChar = useTranslations("character");
   const hostLabel = useHostLabel();
   const [openDropdown, setOpenDropdown] = useState<number | null>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  useClickOutside(dropdownRef, () => setOpenDropdown(null), openDropdown !== null);
+  const dropdownRef = useRef<HTMLButtonElement>(null);
+  // The popover portals outside the inert drawer, including on keyboard collapse.
+  if (collapsed && openDropdown !== null) setOpenDropdown(null);
+
+  const channelClass = (active: boolean) =>
+    `w-full text-left px-2.5 py-2 text-[13px] rounded-theme cursor-pointer transition-colors duration-150 conv-tab ${
+      active ? "active font-semibold text-primary" : "text-text-muted hover:text-text"
+    }`;
 
   return (
     // Outer animation shell — desktop collapses by animating width (chat reflows
@@ -77,6 +85,7 @@ export function ConversationPanel({
     <div
       style={{ "--sidebar-width": `${width}px` } as React.CSSProperties}
       aria-hidden={collapsed}
+      inert={collapsed}
       className={`absolute inset-y-0 left-0 lg:relative z-30 h-full shrink-0 overflow-hidden shadow-2xl lg:shadow-none ${
         resizing ? "" : "conv-sidebar-anim"
       } ${
@@ -85,7 +94,18 @@ export function ConversationPanel({
           : "w-64 lg:w-[var(--sidebar-width)] translate-x-0"
       }`}
     >
-    <div className="flex flex-col bg-surface-alt room-shell-frost border-r border-border h-full select-none conv-sidebar w-64 lg:w-[var(--sidebar-width)]">
+    <div className="flex flex-col bg-surface-alt room-shell-frost border-r border-border h-full select-none conv-sidebar w-64 lg:w-[var(--sidebar-width)] pl-[env(safe-area-inset-left)]">
+      <div className="lg:hidden shrink-0 flex items-center justify-between gap-2 px-3 py-2.5 border-b border-border">
+        <h3 className="text-sm font-semibold text-text">{t("sidebarTitle")}</h3>
+        <button
+          type="button"
+          onClick={onCloseDrawer}
+          aria-label={t("sidebarClose")}
+          className="w-10 h-10 flex items-center justify-center rounded-theme text-text-muted hover:text-text hover:bg-surface/60 transition cursor-pointer"
+        >
+          <Icons.X className="w-5 h-5" />
+        </button>
+      </div>
 
       {/* Channels section */}
       <div
@@ -94,22 +114,11 @@ export function ConversationPanel({
       >
         {t("channels")}
       </div>
-      <div className="flex flex-col" style={{ padding: "2px 8px 10px", gap: 2 }}>
-        {/* Public channel */}
+      <div className="flex flex-col gap-0.5 px-2 pt-0.5 pb-2.5 max-h-[40%] overflow-y-auto overscroll-contain">
         <button
+          type="button"
           onClick={() => onTabChange("public")}
-          className={`w-full text-left transition duration-150 cursor-pointer rounded-[6px] conv-tab ${
-            activeTab === "public"
-              ? "bg-primary/12 font-semibold text-primary"
-              : "text-text-muted hover:text-text hover:bg-surface/60"
-          }`}
-          style={{
-            padding: "7px 10px",
-            fontSize: 13,
-            borderLeft: activeTab === "public"
-              ? "3px solid rgb(var(--theme-primary))"
-              : "3px solid transparent",
-          }}
+          className={channelClass(activeTab === "public")}
         >
           <span className="flex items-center gap-2">
             <Icons.Navigation className="w-4 h-4 shrink-0" />
@@ -117,23 +126,13 @@ export function ConversationPanel({
           </span>
         </button>
 
-        {/* DM channel tabs */}
-        {dmConversations.map(conv => (
+        {/* The full roster below is the entry point for other DMs. */}
+        {dmConversations.filter(conv => activeTab === conv.userId || conv.unread > 0).map(conv => (
           <button
+            type="button"
             key={conv.userId}
             onClick={() => onTabChange(conv.userId)}
-            className={`w-full text-left relative transition duration-150 cursor-pointer rounded-[6px] conv-tab ${
-              activeTab === conv.userId
-                ? "bg-primary/12 font-semibold text-primary"
-                : "text-text-muted hover:text-text hover:bg-surface/60"
-            }`}
-            style={{
-              padding: "7px 10px",
-              fontSize: 13,
-              borderLeft: activeTab === conv.userId
-                ? "3px solid rgb(var(--theme-primary))"
-                : "3px solid transparent",
-            }}
+            className={`relative ${channelClass(activeTab === conv.userId)}`}
           >
             <span className="flex items-center gap-1.5 pr-5 truncate">
               <Icons.Lock className="w-3.5 h-3.5 shrink-0 opacity-60" />
@@ -150,7 +149,7 @@ export function ConversationPanel({
               )}
             </span>
             {conv.unread > 0 && (
-              <span key={conv.unread} className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[16px] h-[16px] flex items-center justify-center rounded-full bg-danger text-white text-[9px] font-bold px-1 badge-in">
+              <span key={conv.unread} className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[16px] h-[16px] flex items-center justify-center rounded-full bg-danger text-danger-foreground text-[9px] font-bold px-1 badge-in">
                 {conv.unread > 9 ? "9+" : conv.unread}
               </span>
             )}
@@ -173,7 +172,7 @@ export function ConversationPanel({
       </div>
 
       {/* Member list — avatar + name + HP bar + action dropdown */}
-      <div className="flex-1 overflow-y-auto" style={{ padding: 8, display: "flex", flexDirection: "column", gap: 3 }}>
+      <div className="flex-1 flex flex-col gap-[3px] overflow-y-auto overscroll-contain px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {dmConversations.map(conv => {
           // Every member (bots included) shows their rule's primary vital — a
           // fill bar when it has a max, a bare count when it doesn't
@@ -193,24 +192,18 @@ export function ConversationPanel({
           const isDropdownOpen = openDropdown === conv.userId;
           const canViewCard = canOpenMemberCard({ id: userId, isHost }, conv.userId);
           const completion = isHost && conv.completion && conv.completion.requiredTotal > 0 ? conv.completion : null;
-          const canDM = conv.userId !== userId;
-
-          return (
-            <div
-              key={conv.userId}
-              className={`group relative flex items-center gap-2 rounded-md border transition-colors duration-100 ${
-                isSelf ? "bg-primary/10 border-primary/25" : "border-transparent hover:bg-surface/60"
-              }`}
-              style={{ padding: "5px 6px" }}
-            >
+          const canDM = !isSelf;
+          const memberClass = "flex-1 min-w-0 flex items-center gap-2 text-left rounded-md px-1 py-1";
+          const details = (
+            <>
               {/* Avatar with presence dot */}
-              <div style={{ position: "relative", width: 24, height: 24, flexShrink: 0 }}>
+              <span style={{ position: "relative", width: 24, height: 24, flexShrink: 0 }}>
                 {conv.avatar ? (
                   // Avatar is a base64 data URL — next/image can't optimize these.
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={conv.avatar}
-                    alt={conv.nickname}
+                    alt=""
                     style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover", display: "block" }}
                   />
                 ) : (
@@ -236,11 +229,11 @@ export function ConversationPanel({
                     }}
                   />
                 )}
-              </div>
+              </span>
 
               {/* Name + HP bar */}
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div className="flex items-center gap-1.5" style={{ fontSize: 12 }}>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 text-xs">
                   <span className="text-text truncate">{conv.nickname}</span>
                   {isSelf && <span className="text-text-dim text-[10px] shrink-0">({t("you")})</span>}
                   {isHostMember && (
@@ -259,36 +252,63 @@ export function ConversationPanel({
                       {hasBar ? `${vital.current}/${vital.max}` : vital.current}
                     </span>
                   )}
-                </div>
+                </span>
                 {(hasBar || completion) && (
-                  <div className="flex items-center gap-1.5" style={{ marginTop: 4 }}>
+                  <span className="mt-1 flex items-center gap-1.5">
                     {hasBar && (
-                      <div style={{ flex: 1, height: 3, borderRadius: 2, background: "rgb(var(--theme-border))" }}>
-                        <div style={{ width: `${vitalPct}%`, height: "100%", borderRadius: 2, background: vitalColor, transition: "width 300ms var(--ease-emphasized)" }} />
-                      </div>
+                      <span className="flex-1 h-[3px] rounded-sm bg-border">
+                        <span className="block" style={{ width: `${vitalPct}%`, height: "100%", borderRadius: 2, background: vitalColor, transition: "width 300ms var(--ease-emphasized)" }} />
+                      </span>
                     )}
                     {/* Host only: required-field completion of this member. */}
                     <CompletionMark completion={completion} className={hasBar ? "" : "ml-auto"} />
-                  </div>
+                  </span>
                 )}
-              </div>
+              </span>
+            </>
+          );
 
-              {/* Action button + dropdown — only shown when there's at least one action */}
+          return (
+            <div
+              key={conv.userId}
+              className={`group flex items-center gap-1 rounded-md border p-0.5 transition-colors duration-100 ${
+                activeTab === conv.userId ? "bg-primary/10 border-primary/30"
+                  : isSelf ? "bg-primary/10 border-primary/25" : "border-transparent hover:bg-surface/60"
+              }`}
+            >
+              {canDM ? (
+                <button
+                  type="button"
+                  onClick={() => onStartDM(conv.userId)}
+                  title={t("clickToDm")}
+                  className={`${memberClass} cursor-pointer`}
+                >
+                  {details}
+                </button>
+              ) : (
+                <div className={memberClass}>{details}</div>
+              )}
+
               {(canViewCard || canDM) && (
-                <div className="relative z-50" style={{ flexShrink: 0 }} ref={isDropdownOpen ? dropdownRef : undefined}>
+                <>
                   <button
-                    onClick={(e) => { e.stopPropagation(); setOpenDropdown(isDropdownOpen ? null : conv.userId); }}
-                    className="hover-reveal flex items-center justify-center rounded hover:bg-border text-text-muted hover:text-text transition-[opacity,background-color,color] cursor-pointer"
-                    style={{ width: 20, height: 20, fontSize: 13, lineHeight: 1 }}
+                    type="button"
+                    ref={isDropdownOpen ? dropdownRef : undefined}
+                    onClick={() => setOpenDropdown(isDropdownOpen ? null : conv.userId)}
+                    className="hover-reveal shrink-0 w-8 h-8 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 flex items-center justify-center rounded-theme hover:bg-border text-text-muted hover:text-text transition-[opacity,background-color,color] cursor-pointer"
                     title={t("memberOptions")}
+                    aria-label={t("memberOptions")}
+                    aria-expanded={isDropdownOpen}
                   >
                     ⋯
                   </button>
-
                   {isDropdownOpen && (
-                    <div
-                      className="overlay-pop absolute right-0 top-full mt-0.5 bg-surface border border-border rounded-lg shadow-lg py-1 min-w-[120px]"
-                      style={{ zIndex: 50, "--overlay-pop-origin": "top right" } as React.CSSProperties}
+                    <ViewportPopover
+                      anchorRef={dropdownRef}
+                      align="end"
+                      width={156}
+                      onClose={() => setOpenDropdown(null)}
+                      className="bg-surface theme-border rounded-theme shadow-xl py-1 overlay-pop"
                     >
                       {canViewCard && (
                         <button
@@ -306,9 +326,9 @@ export function ConversationPanel({
                           {t("btnDm")}
                         </button>
                       )}
-                    </div>
+                    </ViewportPopover>
                   )}
-                </div>
+                </>
               )}
             </div>
           );

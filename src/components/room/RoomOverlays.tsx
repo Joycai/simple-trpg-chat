@@ -270,8 +270,11 @@ export function RoomOverlays(props: RoomOverlaysProps) {
         <RoomInfoPanel room={{ ...room, ruleTemplate: room.ruleTemplate ?? "basic", createdAt: room.createdAt ?? "" }} isHost={isHost} userId={userId} onClose={() => setShowRoomInfo(false)} />
       )}
       {showExport && (
-        <OverlayShell onClose={() => setShowExport(false)} panelClassName="max-w-md w-full mx-4">
-          {() => <ExportButton roomId={room.id} roomName={room.name} />}
+        <OverlayShell
+          onClose={() => setShowExport(false)}
+          panelClassName="bg-surface theme-border rounded-theme shadow-2xl w-full max-w-md max-h-[88dvh] overflow-y-auto overscroll-contain"
+        >
+          {(close) => <ExportButton roomId={room.id} roomName={room.name} onClose={close} />}
         </OverlayShell>
       )}
       {showUserSettings && (

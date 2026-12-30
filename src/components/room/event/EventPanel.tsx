@@ -21,6 +21,7 @@ interface EventPanelProps {
 
 export function EventPanel({ roomId, onClose, onChanged, onOpenEvent }: EventPanelProps) {
   const t = useTranslations("event");
+  const tCommon = useTranslations("common");
   // Content comes from the room-wide fetch (EventDataContext), so opening the
   // log costs no request and the rows keep whatever `updated` flags the last
   // refresh saw.
@@ -38,16 +39,16 @@ export function EventPanel({ roomId, onClose, onChanged, onOpenEvent }: EventPan
   };
 
   return (
-    <OverlayShell onClose={onClose} variant="drawer" onEntered={markRead} panelClassName="w-full max-w-xl h-full bg-surface theme-border border-l border-border shadow-2xl flex flex-col overflow-hidden">
+    <OverlayShell onClose={onClose} variant="drawer" ariaLabel={t("logTitle")} onEntered={markRead} panelClassName="w-full max-w-xl h-full bg-surface border-l border-border shadow-2xl flex flex-col overflow-hidden">
       {(close) => (
         <>
-          <div className="flex items-center gap-2.5 px-5 py-4 border-b border-border shrink-0">
+          <div className="flex items-center gap-2.5 px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] border-b border-border shrink-0">
             <Icons.Flag className="w-5 h-5 text-accent" />
             <h3 className="font-bold text-text text-lg font-theme-display flex-1">{t("logTitle")}</h3>
-            <button onClick={close} className="text-text-muted hover:text-text cursor-pointer"><Icons.X className="w-5 h-5" /></button>
+            <button onClick={close} aria-label={tCommon("close")} className="p-1.5 rounded-theme hover:bg-surface-alt text-text-muted hover:text-text cursor-pointer"><Icons.X className="w-5 h-5" /></button>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-5">
             {error && events.length === 0 ? (
               <LoadFailed onRetry={retry} />
             ) : events.length === 0 ? (
@@ -73,7 +74,7 @@ export function EventPanel({ roomId, onClose, onChanged, onOpenEvent }: EventPan
           </div>
 
           {events.length > 0 && (
-            <div className="px-5 py-3 border-t border-border/60 shrink-0 text-center text-xs text-text-dim">
+            <div className="px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border/60 shrink-0 text-center text-xs text-text-dim">
               {t("logFooter", { count: events.length })}
             </div>
           )}

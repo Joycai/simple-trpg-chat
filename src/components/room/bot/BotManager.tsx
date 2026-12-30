@@ -399,10 +399,10 @@ export function BotManager({ roomId, isHost, onClose, aiEnabled, validProviderId
                       );
                     })}
                     <div className="flex items-center gap-1.5 ml-1">
-                      <input type="color" value={botColor.startsWith("#") && botColor.length === 7 ? botColor : "#6366f1"}
+                      <input type="color" aria-label={t("colorPickerLabel")} value={botColor.startsWith("#") && botColor.length === 7 ? botColor : "#6366f1"}
                         onChange={e => setBotColor(e.target.value)}
                         className="w-9 h-9 border-0 p-0 rounded-theme cursor-pointer bg-transparent outline-none overflow-hidden" />
-                      <input type="text" value={botColor} onChange={e => { if (e.target.value.length <= 7) setBotColor(e.target.value); }}
+                      <input type="text" aria-label={t("colorHexLabel")} value={botColor} onChange={e => { if (e.target.value.length <= 7) setBotColor(e.target.value); }}
                         placeholder="#HEX" className="w-20 px-2 py-1.5 border border-input-border bg-input-bg rounded-theme text-xs text-text font-theme-mono outline-none" />
                     </div>
                   </div>
@@ -479,7 +479,7 @@ export function BotManager({ roomId, isHost, onClose, aiEnabled, validProviderId
                     {TOOLS.map(tool => {
                       const on = enableTools.includes(tool.key);
                       return (
-                        <button key={tool.key} type="button"
+                        <button key={tool.key} type="button" aria-pressed={on}
                           onClick={() => setEnableTools(on ? enableTools.filter(k => k !== tool.key) : [...enableTools, tool.key])}
                           className={`px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
                             on ? "border-primary/60 bg-primary/10 text-primary" : "border-border text-text-muted hover:text-text hover:bg-surface-alt"

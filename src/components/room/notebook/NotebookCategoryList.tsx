@@ -38,6 +38,7 @@ function CategoryForm({
   onDelete?: () => void;
 }) {
   const t = useTranslations("notebook");
+  const tCommon = useTranslations("common");
   const [name, setName] = useState(initialName);
   const [color, setColor] = useState<NotebookColor>(initialColor);
   const [busy, setBusy] = useState(false);
@@ -98,6 +99,7 @@ function CategoryForm({
         )}
         <button
           onClick={onCancel}
+          aria-label={tCommon("cancel")}
           className="flex items-center justify-center w-7 h-7 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition cursor-pointer"
         >
           <Icons.X className="w-3.5 h-3.5" />

@@ -142,7 +142,7 @@ export function EventEditor({ roomId, event, entities, onClose, onSaved }: Event
   const toolBtn = "flex items-center justify-center w-8 h-8 rounded-theme text-text-muted hover:text-text hover:bg-surface-alt transition cursor-pointer";
 
   return (
-    <OverlayShell onClose={handleClose} onDismiss={requestClose} portal panelClassName="w-full max-w-2xl mx-4 h-[86vh] max-h-[720px] min-h-[560px] bg-surface theme-border rounded-theme shadow-2xl flex flex-col overflow-hidden">
+    <OverlayShell onClose={handleClose} onDismiss={requestClose} portal panelClassName="w-full max-w-2xl mx-4 h-[min(720px,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] min-h-0 bg-surface theme-border rounded-theme shadow-2xl flex flex-col overflow-hidden">
       {(close) => (
         <>
           <div className="flex items-center gap-3 px-5 py-4 border-b border-border shrink-0">
@@ -150,16 +150,16 @@ export function EventEditor({ roomId, event, entities, onClose, onSaved }: Event
             <h3 className="font-bold text-text text-lg font-theme-display flex-1 truncate">
               {event ? t("editTitle") : t("createTitle")}
             </h3>
-            <button onClick={() => requestClose(close)} className={toolBtn} aria-label={tCommon("cancel")}><Icons.X className="w-5 h-5" /></button>
+            <button onClick={() => requestClose(close)} className={`${toolBtn} p-1.5`} aria-label={tCommon("close")}><Icons.X className="w-5 h-5" /></button>
           </div>
 
           {/* Fixed-height body: title / time / images keep their natural size,
               only the description flexes into whatever height is left over. The
               header/images groups collapse via an animated grid-rows track
               (0fr↔1fr) so toggling full-window edit eases open/closed. */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 flex flex-col">
             {/* Collapsible header group — title + time */}
-            <div className={`grid transition-[grid-template-rows] duration-300 ease-[var(--ease-spring-smooth)] ${descExpanded ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}>
+            <div className={`grid shrink-0 transition-[grid-template-rows] duration-300 ease-[var(--ease-spring-smooth)] ${descExpanded ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}>
               <div className={`min-h-0 overflow-hidden flex flex-col gap-4 pb-4 transition-opacity duration-200 ${descExpanded ? "opacity-0" : "opacity-100"}`} inert={descExpanded || undefined}>
                 {/* Title */}
                 <div>
@@ -185,7 +185,7 @@ export function EventEditor({ roomId, event, entities, onClose, onSaved }: Event
             {/* Description — the only elastic region, guaranteed a visible min height */}
             <div className="flex-1 min-h-[9rem] flex flex-col">
               <label className="block text-xs font-bold text-text-muted mb-1.5 shrink-0">{t("fieldDescription")}</label>
-              <div className="flex items-center gap-0.5 border border-border border-b-0 rounded-t-theme px-2 py-1.5 bg-surface-alt/50 shrink-0">
+              <div className="flex flex-wrap items-center gap-0.5 border border-border border-b-0 rounded-t-theme px-2 py-1.5 bg-surface-alt/50 shrink-0">
                 <button onClick={() => applyLinePrefix("## ")} className={toolBtn} title={t("toolHeading")}><Icons.Heading2 className="w-4 h-4" /></button>
                 <button onClick={() => applyWrap("**", "**")} className={toolBtn} title={t("toolBold")}><Icons.Bold className="w-4 h-4" /></button>
                 <button onClick={() => applyWrap("*", "*")} className={toolBtn} title={t("toolItalic")}><Icons.Italic className="w-4 h-4" /></button>
@@ -194,7 +194,7 @@ export function EventEditor({ roomId, event, entities, onClose, onSaved }: Event
                 <button onClick={() => applyLinePrefix("> ")} className={toolBtn} title={t("toolQuote")}><Icons.Quote className="w-4 h-4" /></button>
                 <span className="w-px h-4 bg-border mx-1" aria-hidden />
                 <button onClick={startMention} className={`${toolBtn} text-primary hover:text-primary`} title={t("toolMention")}><Icons.AtSign className="w-4 h-4" /></button>
-                <span className="ml-auto flex items-center gap-2 pr-1 text-xs font-theme-mono select-none">
+                <span className="ml-auto flex items-center gap-2 pr-1 text-xs whitespace-nowrap font-theme-mono select-none">
                   <span className={description.length > EVENT_DESC_MAX * 0.9 ? "text-warning" : "text-text-dim"}>
                     {description.length} / {EVENT_DESC_MAX}
                   </span>
@@ -234,7 +234,7 @@ export function EventEditor({ roomId, event, entities, onClose, onSaved }: Event
             </div>
 
             {/* Collapsible images group */}
-            <div className={`grid transition-[grid-template-rows] duration-300 ease-[var(--ease-spring-smooth)] ${descExpanded ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}>
+            <div className={`grid shrink-0 transition-[grid-template-rows] duration-300 ease-[var(--ease-spring-smooth)] ${descExpanded ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}>
             <div className={`min-h-0 overflow-hidden pt-4 transition-opacity duration-200 ${descExpanded ? "opacity-0" : "opacity-100"}`} inert={descExpanded || undefined}>
               <label className="block text-xs font-bold text-text-muted mb-1.5">
                 {t("fieldImages")} <span className="text-text-dim font-medium">· {t("imagesHint")}</span>

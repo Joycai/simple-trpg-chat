@@ -182,10 +182,10 @@ export function EventManagePanel({ roomId, players, refreshKey, onClose, onChang
     }
   };
   return (
-    <OverlayShell onClose={onClose} variant="drawer" panelClassName="w-full max-w-2xl h-full bg-surface theme-border border-l border-border shadow-2xl flex flex-col overflow-hidden">
+    <OverlayShell onClose={onClose} variant="drawer" ariaLabel={t("manageTitle")} panelClassName="w-full max-w-2xl h-full bg-surface border-l border-border shadow-2xl flex flex-col overflow-hidden">
       {(close) => (
         <>
-          <div className="flex items-center gap-2.5 px-5 py-4 border-b border-border shrink-0">
+          <div className="flex items-center gap-2.5 px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] border-b border-border shrink-0">
             <Icons.Flag className="w-5 h-5 text-accent" />
             <h3 className="font-bold text-text text-lg font-theme-display flex-1">{t("manageTitle")}</h3>
             <button
@@ -194,7 +194,7 @@ export function EventManagePanel({ roomId, players, refreshKey, onClose, onChang
             >
               <Icons.Plus className="w-4 h-4" /> {t("newEvent")}
             </button>
-            <button onClick={close} className="text-text-muted hover:text-text cursor-pointer ml-1"><Icons.X className="w-5 h-5" /></button>
+            <button onClick={close} aria-label={tCommon("close")} className="p-1.5 rounded-theme hover:bg-surface-alt text-text-muted hover:text-text cursor-pointer ml-1"><Icons.X className="w-5 h-5" /></button>
           </div>
 
           {banner && (
@@ -207,7 +207,7 @@ export function EventManagePanel({ roomId, players, refreshKey, onClose, onChang
             </div>
           )}
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-3">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3">
             {loading ? (
               <div className="flex items-center justify-center py-10 text-text-muted"><Icons.Loader2 className="w-6 h-6 animate-spin" /></div>
             ) : error && events.length === 0 ? (
@@ -277,7 +277,7 @@ export function EventManagePanel({ roomId, players, refreshKey, onClose, onChang
                     <button
                       onClick={doConfirm}
                       disabled={confirmBusy}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-theme bg-danger text-white text-sm font-bold hover:opacity-90 transition disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-theme bg-danger text-danger-foreground text-sm font-bold hover:opacity-90 transition disabled:opacity-50 cursor-pointer"
                     >
                       {confirmBusy && <Icons.Loader2 className="w-4 h-4 animate-spin" />}
                       {confirm.kind === "retract" ? t("retractConfirmAction") : t("delete")}
@@ -345,7 +345,7 @@ function EventRow({
   const isLast = index === total - 1;
 
   // Vertical reorder gutter (left): to-top / up / [position] / down / to-bottom.
-  const gnav = "w-6 h-5 flex items-center justify-center text-text-dim hover:text-primary transition cursor-pointer disabled:opacity-25 disabled:hover:text-text-dim disabled:cursor-default";
+  const gnav = "w-7 h-7 flex items-center justify-center text-text-dim hover:text-primary transition cursor-pointer disabled:opacity-25 disabled:hover:text-text-dim disabled:cursor-default";
 
   return (
     <div ref={rowRef} className={`flex gap-3 p-3 rounded-theme border ${event.status === "unpublished" ? "border-dashed border-border" : "border-border"} bg-surface-alt/40`}>
@@ -353,7 +353,7 @@ function EventRow({
       <div className="flex flex-col items-center shrink-0 self-stretch justify-center rounded-theme border border-border/60 bg-surface/40 px-0.5 py-1">
         <button onClick={() => onReorder("top")} disabled={isFirst} className={gnav} title={t("moveTop")}><Icons.ArrowUpToLine className="w-3.5 h-3.5" /></button>
         <button onClick={() => onReorder("up")} disabled={isFirst} className={gnav} title={t("moveUp")}><Icons.ChevronUp className="w-4 h-4" /></button>
-        <button onClick={onOrd} title={t("positionTooltip")} className="w-6 h-5 font-theme-mono text-sm font-bold text-text-muted hover:text-primary transition cursor-pointer">{index + 1}</button>
+        <button onClick={onOrd} title={t("positionTooltip")} className="w-7 h-7 font-theme-mono text-sm font-bold text-text-muted hover:text-primary transition cursor-pointer">{index + 1}</button>
         <button onClick={() => onReorder("down")} disabled={isLast} className={gnav} title={t("moveDown")}><Icons.ChevronDown className="w-4 h-4" /></button>
         <button onClick={() => onReorder("bottom")} disabled={isLast} className={gnav} title={t("moveBottom")}><Icons.ArrowDownToLine className="w-3.5 h-3.5" /></button>
       </div>

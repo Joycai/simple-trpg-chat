@@ -1,7 +1,8 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { ViewportPopover } from "@/components/shared/ViewportPopover";
 import { Icons } from "@/components/shared/icons";
 import { getContrastColor, getRandomColorForUser } from "@/lib/ui/avatar-colors";
 import { renderCheckProgress, renderCheckRequestContent } from "./SystemContent";
@@ -39,17 +40,6 @@ export const CheckRequestPill = memo(function CheckRequestPill({
   const [proxyTargets, setProxyTargets] = useState<Array<{ userId: number; nickname: string; value: number | null }> | null>(null);
   const [proxyLoading, setProxyLoading] = useState(false);
   const proxyAnchorRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!proxyOpen) return;
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (proxyAnchorRef.current && !proxyAnchorRef.current.contains(e.target as Node)) {
-        setProxyOpen(false);
-      }
-    };
-    document.addEventListener("click", handleOutsideClick);
-    return () => document.removeEventListener("click", handleOutsideClick);
-  }, [proxyOpen]);
 
   type CheckInfo = {
     checkRequest?: {
@@ -132,11 +122,11 @@ export const CheckRequestPill = memo(function CheckRequestPill({
       data-check-kind={checkKind}
       data-complete={allDone ? "true" : undefined}
     >
-      <div className={`check-request-body flex items-center gap-2 px-4 py-2 rounded-full ${
+      <div className={`check-request-body flex items-center gap-2 px-4 py-2 rounded-2xl sm:rounded-full flex-wrap justify-center max-w-full ${
         checkState === "target-pending" ? "bg-accent/10 border border-accent/30" : "bg-surface-alt"
       }`}>
         <KindIcon className="check-request-kind-icon w-4 h-4 text-accent shrink-0" />
-        <span className="check-request-text text-sm text-text">
+        <span className="check-request-text text-sm text-text wrap-anywhere">
           {renderCheckRequestContent(content, highlightToken)}
           {sanInline && <span className="check-request-sc-expr">{sanInline}</span>}
           {shInline && <span className="check-request-sh-expr text-text-muted">{shInline}</span>}
@@ -219,7 +209,13 @@ export const CheckRequestPill = memo(function CheckRequestPill({
               <Icons.Stamp className="w-3.5 h-3.5" />
             </button>
             {proxyOpen && pendingIds.length > 1 && (
-              <div className="check-request-proxy-popover absolute top-full mt-2 left-1/2 -translate-x-1/2 z-30 min-w-[260px] bg-surface border border-border rounded-theme shadow-2xl py-1.5 animate-in fade-in zoom-in-95">
+              <ViewportPopover
+                anchorRef={proxyAnchorRef}
+                align="center"
+                width={272}
+                onClose={() => setProxyOpen(false)}
+                className="check-request-proxy-popover bg-surface theme-border rounded-theme shadow-2xl py-1.5 overlay-pop"
+              >
                 <div className="check-request-proxy-header flex items-center gap-1.5 px-3 py-1.5 text-[11px] uppercase tracking-wider text-text-muted border-b border-border/60">
                   <Icons.Stamp className="w-3 h-3" />
                   <span>{t("proxyRollHeader", { skillName: cr?.skillName ?? "" })}</span>
@@ -272,7 +268,7 @@ export const CheckRequestPill = memo(function CheckRequestPill({
                     })}
                   </div>
                 )}
-              </div>
+              </ViewportPopover>
             )}
           </div>
         )}

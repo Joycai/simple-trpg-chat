@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useEscapeToClose } from "@/lib/ui/overlay-esc";
 import { getCharacterDataAction } from "@/app/actions/character";
 import type { CharacterData } from "@/lib/character/types";
 import { characterCache, setCacheEntry } from "./character-cache";
@@ -21,6 +22,9 @@ export function useAvatarHoverCard({
   canView: boolean;
 }) {
   const [isHovered, setIsHovered] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const isOpen = isHovered || pinned;
+  const tooltipRef = useRef<HTMLDivElement>(null);
   const [charData, setCharData] = useState<CharacterData | null>(null);
   const [loading, setLoading] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
@@ -37,14 +41,15 @@ export function useAvatarHoverCard({
   }, []);
 
   useEffect(() => {
-    if (!isHovered || !canView) return;
+    if (!isOpen || !canView) return;
 
     const updatePosition = () => {
       if (avatarRef.current) {
         const rect = avatarRef.current.getBoundingClientRect();
+        const left = rect.right + 8 + 216 > window.innerWidth ? rect.left - 216 : rect.right + 8;
         setCoords({
-          top: rect.top,
-          left: rect.right + 8,
+          top: Math.max(8, Math.min(rect.top, window.innerHeight - 260)),
+          left: Math.max(8, Math.min(left, window.innerWidth - 216)),
         });
       }
     };
@@ -77,13 +82,22 @@ export function useAvatarHoverCard({
       }
       window.removeEventListener("resize", scheduleUpdate);
     };
-  }, [isHovered, canView]);
+  }, [isOpen, canView]);
 
-  const handleMouseEnter = () => {
-    // Hover intent: delay the tooltip mount; the data prefetch below stays
-    // immediate (fetching early is harmless).
-    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
-    hoverTimerRef.current = setTimeout(() => setIsHovered(true), 120);
+  useEscapeToClose(() => setPinned(false), pinned && canView);
+  useEffect(() => {
+    if (!pinned || !canView) return;
+    const dismissOutside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!avatarRef.current?.contains(target) && !tooltipRef.current?.contains(target)) {
+        setPinned(false);
+      }
+    };
+    document.addEventListener("pointerdown", dismissOutside);
+    return () => document.removeEventListener("pointerdown", dismissOutside);
+  }, [pinned, canView]);
+
+  const loadCharacter = () => {
     if (!canView || !roomId || !senderId) return;
 
     const cacheKey = `${roomId}-${senderId}`;
@@ -123,11 +137,27 @@ export function useAvatarHoverCard({
     });
   };
 
+  const handleMouseEnter = () => {
+    if (!canView || pinned) return;
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = setTimeout(() => setIsHovered(true), 120);
+    loadCharacter();
+  };
+
   const handleMouseLeave = () => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
     hoverTimerRef.current = null;
     setIsHovered(false);
   };
 
-  return { avatarRef, isHovered, charData, loading, coords, handleMouseEnter, handleMouseLeave };
+  const togglePin = () => {
+    if (!canView) return;
+    // Touch can synthesize mouseenter before click. Clear its timer so that
+    // unpinning or dismissing always closes the card even under the pointer.
+    handleMouseLeave();
+    if (!pinned) loadCharacter();
+    setPinned(!pinned);
+  };
+
+  return { avatarRef, tooltipRef, isOpen, charData, loading, coords, handleMouseEnter, handleMouseLeave, togglePin };
 }

@@ -57,7 +57,7 @@ export function ShareModal({ item, fromName, players, userId, hostId, onCancel, 
 
   return (
     <OverlayShell portal onClose={onCancel} layerClassName="z-[70]" scrimClassName="bg-scrim/50" rootClassName="p-4"
-      panelClassName="bg-surface rounded-theme theme-border p-6 max-w-md w-full max-h-[88vh] overflow-y-auto shadow-2xl border border-border overlay-modal">
+      panelClassName="bg-surface rounded-theme theme-border p-6 max-w-md w-full max-h-[88dvh] overflow-y-auto overscroll-contain shadow-2xl border border-border overlay-modal">
       {(close) => (
         <>
           <div className="flex justify-between items-center mb-4">
@@ -88,7 +88,7 @@ export function ShareModal({ item, fromName, players, userId, hostId, onCancel, 
           </div>
 
           {/* Player list */}
-          <div className="flex flex-col gap-2 max-h-[42vh] overflow-y-auto pr-1">
+          <div className="flex flex-col gap-2 max-h-[42dvh] overflow-y-auto overscroll-contain pr-1">
             {targets.map(p => {
               const selectable = isSelectable(p);
               const isSel = selected.includes(p.id);
@@ -105,7 +105,7 @@ export function ShareModal({ item, fromName, players, userId, hostId, onCancel, 
                   <span className="flex-1 min-w-0 truncate text-text font-medium">{name}</span>
                   {p.isBot && <span className="text-[10px] font-bold text-ai border border-ai/40 bg-ai/10 px-1.5 py-0.5 rounded shrink-0">BOT</span>}
                   {!selectable && <span className="text-xs text-text-dim shrink-0">{t("shareOffline")}</span>}
-                  <span className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 ${isSel ? "bg-primary border-primary text-white" : "border-input-border bg-input-bg"}`}>
+                  <span className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 ${isSel ? "bg-primary text-primary-foreground border-primary" : "border-input-border bg-input-bg"}`}>
                     {isSel && <Icons.Check className="w-3.5 h-3.5" />}
                   </span>
                 </button>
@@ -127,7 +127,7 @@ export function ShareModal({ item, fromName, players, userId, hostId, onCancel, 
               const res = await onShare(selected);
               if (res === "done") close(); else setSelected(res);
             }} disabled={selected.length === 0 || busy}
-              className="btn-primary inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-theme bg-gradient-to-b from-primary to-primary/80 text-primary-foreground font-bold text-sm cursor-pointer transition hover:brightness-110 disabled:opacity-40 shadow-[var(--theme-glow)]">
+              className="btn-primary inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-theme bg-success text-success-foreground font-bold text-sm cursor-pointer transition hover:brightness-110 disabled:opacity-40 shadow-[var(--theme-glow)]">
               {busy ? <Icons.Loader2 className="w-4 h-4 animate-spin" /> : <Icons.Send className="w-4 h-4" />} {t("shareConfirmCount", { count: selected.length })}
             </button>
           </div>

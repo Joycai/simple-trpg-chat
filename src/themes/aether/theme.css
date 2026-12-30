@@ -5,6 +5,10 @@
    字体：Cinzel (display) · Cormorant Garamond (body) · JetBrains Mono (mono) */
 
 /* ============ DARK (baseline) — 暗夜紫空 ============ */
+[data-theme="aether"]:not([data-mode="light"]) {
+  --theme-danger-foreground: 26 22 38;
+}
+
 [data-theme="aether"] {
   /* === Core palette: deep cosmic purple + brass gold + crystal cyan === */
   --theme-bg: 26 22 38;              /* deep indigo-purple night */
@@ -27,6 +31,7 @@
   --theme-accent-foreground: 10 30 31;
   --theme-danger: 232 104 98;        /* signal crimson */
   --theme-success: 88 199 154;       /* jade green */
+  --theme-success-foreground: 26 22 38;
   --theme-warning: 232 184 74;       /* amber caution */
   --theme-ai: 167 139 250;           /* violet ether */
   --theme-ai-hover: 144 112 232;

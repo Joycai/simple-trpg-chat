@@ -1,6 +1,6 @@
 # Simple TRPG Chat — 管理员指南
 
-**Version**: 0.29.0 | **Last Updated**: 2026-12-30
+**Version**: 0.30.0 | **Last Updated**: 2026-12-30
 
 ---
 
