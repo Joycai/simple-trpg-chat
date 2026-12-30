@@ -149,6 +149,91 @@ export function AdminUserManager({ users: allUsers, lastLogins, inviteDefaultQuo
     : role === "host" ? "border-success/30 bg-success/10 text-success"
     : "border-primary/30 bg-primary/10 text-primary";
 
+  const renderIdentity = (user: User) => {
+    const color = getRandomColorForUser(user.id);
+    return (
+      <div className="flex items-center gap-3 min-w-0 md:max-w-56">
+        <span
+          className="w-10 h-10 md:w-9 md:h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
+          style={{ backgroundColor: color, color: getContrastColor(color) }}
+        >
+          {user.displayName.charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <div className="text-sm font-bold text-text truncate">{user.displayName}</div>
+          <div className="text-xs text-text-dim font-theme-mono truncate">@{user.username}</div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderRole = (role: string) => (
+    <span className={`inline-block px-2.5 py-1 rounded-theme text-xs font-bold border ${roleBadgeCls(role)}`}>
+      {roleLabel(role)}
+    </span>
+  );
+
+  const renderStatus = (user: User) => (
+    <span className={`inline-flex items-center gap-1.5 text-xs md:text-sm font-medium ${user.isBanned ? "text-danger" : "text-success"}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${user.isBanned ? "bg-danger" : "bg-success"}`} />
+      {user.isBanned ? t("bannedBadge") : t("userStatusNormal")}
+    </span>
+  );
+
+  const renderQuota = (user: User) => user.role === "host" ? (
+    <span className="inline-flex items-center gap-1 md:gap-1.5 font-medium font-theme-mono tabular-nums">
+      <Ticket className="hidden md:block w-4 h-4 opacity-80 text-success" />
+      <span className={user.inviteQuota <= 0 ? "text-text-dim" : "text-text"}>
+        {user.inviteQuota}<span className="text-text-dim">/{inviteDefaultQuota}</span>
+      </span>
+      <button
+        onClick={() => handleResetInviteQuota(user)}
+        className="grid place-items-center min-w-[28px] min-h-[28px] rounded-theme text-text-dim hover:text-primary hover:bg-primary/10 active:scale-[0.97] transition cursor-pointer"
+        title={t("inviteQuotaReset")}
+        aria-label={t("inviteQuotaReset")}
+      >
+        <RotateCcw className="w-3.5 h-3.5" />
+      </button>
+    </span>
+  ) : (
+    <span className="text-text-dim">—</span>
+  );
+
+  const renderActions = (user: User) => {
+    const button = "min-h-[40px] md:min-h-0 md:px-3 md:py-1.5 rounded-theme text-xs font-medium flex items-center justify-center active:scale-[0.97] transition cursor-pointer";
+    return (
+      <div className="grid grid-cols-3 gap-2 md:flex md:items-center md:justify-end">
+        {user.isBanned && user.username !== "admin" ? (
+          <button
+            onClick={() => handleToggleBan(user)}
+            className={`${button} bg-success/15 text-success hover:bg-success/25`}
+          >
+            {t("unban")}
+          </button>
+        ) : (
+          <button
+            onClick={() => setEditTarget(user.id)}
+            className={`${button} bg-primary/20 text-primary hover:bg-primary/30`}
+          >
+            {t("edit")}
+          </button>
+        )}
+        <button
+          onClick={() => setCreditTarget(user.id)}
+          className={`${button} bg-ai/20 text-ai hover:bg-ai/30`}
+        >
+          {t("pointsShort")}
+        </button>
+        <button
+          onClick={() => setHistoryUser({ id: user.id, displayName: user.displayName })}
+          className={`${button} bg-border/50 text-text-muted hover:bg-border/80 hover:text-text`}
+        >
+          {t("historyShort")}
+        </button>
+      </div>
+    );
+  };
+
   const filterTabs: { key: RoleFilter; label: string; count: number; danger?: boolean }[] = [
     { key: "all", label: t("filterAll"), count: counts.all },
     { key: "admin", label: t("roleAdmin"), count: counts.admin },
@@ -163,24 +248,25 @@ export function AdminUserManager({ users: allUsers, lastLogins, inviteDefaultQuo
   return (
     <div className="flex flex-col gap-6">
       {/* Page header */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-text font-theme-display">{t("userManagement")}</h1>
-          <p className="text-sm text-text-muted mt-1">{t("userCount", { count: allUsers.length })}</p>
+          <p className="text-sm text-text-muted mt-1 tabular-nums">{t("userCount", { count: allUsers.length })}</p>
         </div>
-        <div className="flex items-center gap-2.5">
-          <div className="relative">
+        <div className="flex items-center gap-2.5 w-full sm:w-auto">
+          <div className="relative min-w-0 flex-1 sm:flex-none">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-dim pointer-events-none" />
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
+              aria-label={t("searchUser")}
               placeholder={t("searchUser")}
-              className="w-44 sm:w-64 pl-9 pr-3 py-2.5 bg-surface border border-border rounded-theme text-text text-sm placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary"
+              className="w-full sm:w-64 pl-9 pr-3 py-2.5 min-h-[42px] bg-surface border border-border rounded-theme text-text text-base sm:text-sm placeholder:text-text-dim outline-none transition focus:ring-[3px] focus:ring-primary/[0.18] focus:border-primary"
             />
           </div>
           <button
             onClick={() => setShowCreate(true)}
-            className="inline-flex items-center gap-1.5 bg-gradient-to-b from-primary to-primary/85 hover:brightness-110 text-primary-foreground px-4 py-2.5 rounded-theme font-bold text-sm transition cursor-pointer shadow-[var(--theme-glow)] shrink-0"
+            className="inline-flex items-center gap-1.5 bg-gradient-to-b from-primary to-primary/85 hover:brightness-110 text-primary-foreground px-4 py-2.5 rounded-theme font-bold text-sm transition cursor-pointer shadow-[var(--theme-glow)] min-h-[42px] shrink-0 active:scale-[0.97] whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             {t("createUser")}
@@ -195,14 +281,15 @@ export function AdminUserManager({ users: allUsers, lastLogins, inviteDefaultQuo
       )}
 
       {/* Filter pills */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
         {filterTabs.map(tab => {
           const active = filter === tab.key;
           return (
             <button
               key={tab.key}
+              aria-pressed={active}
               onClick={() => setFilter(tab.key)}
-              className={`px-3.5 py-1.5 rounded-theme text-sm font-medium border transition cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap min-h-[36px] active:scale-[0.97] tabular-nums px-3.5 py-1.5 rounded-theme text-sm font-medium border transition cursor-pointer ${
                 active
                   ? tab.danger
                     ? "bg-danger/15 border-danger/50 text-danger"
@@ -218,7 +305,7 @@ export function AdminUserManager({ users: allUsers, lastLogins, inviteDefaultQuo
         })}
         <button
           onClick={() => setShowChangePwd(true)}
-          className="ml-auto inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text transition cursor-pointer"
+          className="ml-auto shrink-0 whitespace-nowrap min-h-[36px] active:scale-[0.97] inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text transition cursor-pointer"
         >
           <Key className="w-3.5 h-3.5" />
           {t("changePassword")}
@@ -227,130 +314,81 @@ export function AdminUserManager({ users: allUsers, lastLogins, inviteDefaultQuo
 
       {/* User table */}
       <div className="bg-surface theme-border border border-border rounded-theme shadow-lg overflow-hidden">
-        {/* The whole table area is the pane. Animating <tbody> instead
-            would be more precise, but transform on a table row-group is a
-            CSS grey area; a plain div is unambiguous in every browser. */}
-        <PaneTransition paneKey={filter} className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="text-text-dim text-xs border-b border-border">
-                <th className="px-5 py-3 font-medium">{t("username")}</th>
-                <th className="px-5 py-3 font-medium">{t("role")}</th>
-                <th className="px-5 py-3 font-medium">{t("status")}</th>
-                <th className="px-5 py-3 font-medium">{t("aiPointsColumn")}</th>
-                <th className="px-5 py-3 font-medium">{t("inviteQuotaColumn")}</th>
-                <th className="px-5 py-3 font-medium">{t("lastLogin")}</th>
-                <th className="px-5 py-3 font-medium text-right">{t("actions")}</th>
-              </tr>
-            </thead>
-            {/* Keyed on the role filter only — not `search`, which would replay
-                the animation on every keystroke. */}
-            <tbody>
-              {visibleUsers.length === 0 ? (
-                <tr><td colSpan={7} className="py-14 text-center text-text-dim text-sm">{t("noUsers")}</td></tr>
-              ) : (
-                visibleUsers.map(user => {
-                  const color = getRandomColorForUser(user.id);
-                  const isProtected = user.username === "admin";
+        {/* Keep both layouts keyed to the role filter so typing never replays the transition. */}
+        <PaneTransition paneKey={filter}>
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left text-sm whitespace-nowrap">
+              <thead>
+                <tr className="bg-surface-alt/50 text-text-dim text-xs border-b border-border">
+                  <th className="px-5 py-3 font-medium">{t("username")}</th>
+                  <th className="px-5 py-3 font-medium">{t("role")}</th>
+                  <th className="px-5 py-3 font-medium">{t("status")}</th>
+                  <th className="px-5 py-3 font-medium">{t("aiPointsColumn")}</th>
+                  <th className="px-5 py-3 font-medium">{t("inviteQuotaColumn")}</th>
+                  <th className="px-5 py-3 font-medium">{t("lastLogin")}</th>
+                  <th className="px-5 py-3 font-medium text-right">{t("actions")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {visibleUsers.length === 0 ? (
+                  <tr><td colSpan={7} className="py-14 text-center text-text-dim text-sm">{t("noUsers")}</td></tr>
+                ) : visibleUsers.map(user => {
                   const pv = pointsView(user);
                   return (
-                    <tr key={user.id} className={`border-b border-border last:border-0 transition hover:bg-surface-alt/50 ${user.isBanned ? "opacity-60" : ""}`}>
-                      {/* User */}
+                    <tr key={user.id} className={`transition-colors hover:bg-surface-alt/50 ${user.isBanned ? "opacity-60" : ""}`}>
+                      <td className="px-5 py-3.5">{renderIdentity(user)}</td>
+                      <td className="px-5 py-3.5">{renderRole(user.role)}</td>
+                      <td className="px-5 py-3.5">{renderStatus(user)}</td>
                       <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <span
-                            className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
-                            style={{ backgroundColor: color, color: getContrastColor(color) }}
-                          >
-                            {user.displayName.charAt(0).toUpperCase()}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-text truncate">{user.displayName}</div>
-                            <div className="text-xs text-text-dim font-theme-mono truncate">@{user.username}</div>
-                          </div>
-                        </div>
-                      </td>
-                      {/* Role */}
-                      <td className="px-5 py-3.5">
-                        <span className={`inline-block px-2.5 py-1 rounded-theme text-xs font-bold border ${roleBadgeCls(user.role)}`}>
-                          {roleLabel(user.role)}
-                        </span>
-                      </td>
-                      {/* Status */}
-                      <td className="px-5 py-3.5">
-                        <span className={`inline-flex items-center gap-1.5 text-sm font-medium ${user.isBanned ? "text-danger" : "text-success"}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${user.isBanned ? "bg-danger" : "bg-success"}`} />
-                          {user.isBanned ? t("bannedBadge") : t("userStatusNormal")}
-                        </span>
-                      </td>
-                      {/* AI points */}
-                      <td className="px-5 py-3.5">
-                        <span className={`inline-flex items-center gap-1.5 text-sm font-medium font-theme-mono ${pv.cls}`}>
+                        <span className={`inline-flex items-center gap-1.5 font-medium font-theme-mono tabular-nums ${pv.cls}`}>
                           <CircleDollarSign className="w-4 h-4 opacity-80" />
                           {pv.text}
                         </span>
                       </td>
-                      {/* Invite quota (hosts only) */}
-                      <td className="px-5 py-3.5">
-                        {user.role === "host" ? (
-                          <span className="inline-flex items-center gap-1.5 text-sm font-medium font-theme-mono">
-                            <Ticket className="w-4 h-4 opacity-80 text-success" />
-                            <span className={user.inviteQuota <= 0 ? "text-text-dim" : "text-text"}>
-                              {user.inviteQuota}
-                              <span className="text-text-dim">/{inviteDefaultQuota}</span>
-                            </span>
-                            <button
-                              onClick={() => handleResetInviteQuota(user)}
-                              className="p-1 rounded-theme text-text-dim hover:text-primary hover:bg-primary/10 transition cursor-pointer"
-                              title={t("inviteQuotaReset")}
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                            </button>
-                          </span>
-                        ) : (
-                          <span className="text-sm text-text-dim">—</span>
-                        )}
-                      </td>
-                      {/* Last login */}
-                      <td className="px-5 py-3.5 text-sm text-text-muted">{formatRelative(lastLogins[user.id])}</td>
-                      {/* Actions — 编辑/解封 · 点数 · 历史 */}
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center justify-end gap-2">
-                          {user.isBanned && !isProtected ? (
-                            <button
-                              onClick={() => handleToggleBan(user)}
-                              className="px-3 py-1.5 rounded-theme text-xs font-medium bg-success/15 text-success hover:bg-success/25 transition cursor-pointer"
-                            >
-                              {t("unban")}
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => setEditTarget(user.id)}
-                              className="px-3 py-1.5 rounded-theme text-xs font-medium bg-primary/20 text-primary hover:bg-primary/30 transition cursor-pointer"
-                            >
-                              {t("edit")}
-                            </button>
-                          )}
-                          <button
-                            onClick={() => setCreditTarget(user.id)}
-                            className="px-3 py-1.5 rounded-theme text-xs font-medium bg-ai/20 text-ai hover:bg-ai/30 transition cursor-pointer"
-                          >
-                            {t("pointsShort")}
-                          </button>
-                          <button
-                            onClick={() => setHistoryUser({ id: user.id, displayName: user.displayName })}
-                            className="px-3 py-1.5 rounded-theme text-xs font-medium bg-border/50 text-text-muted hover:bg-border/80 hover:text-text transition cursor-pointer"
-                          >
-                            {t("historyShort")}
-                          </button>
-                        </div>
-                      </td>
+                      <td className="px-5 py-3.5">{renderQuota(user)}</td>
+                      <td className="px-5 py-3.5 text-text-muted tabular-nums">{formatRelative(lastLogins[user.id])}</td>
+                      <td className="px-5 py-3.5">{renderActions(user)}</td>
                     </tr>
                   );
-                })
-              )}
-            </tbody>
-          </table>
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="md:hidden divide-y divide-border">
+            {visibleUsers.length === 0 ? (
+              <div className="py-14 text-center text-text-dim text-sm">{t("noUsers")}</div>
+            ) : visibleUsers.map(user => {
+              const pv = pointsView(user);
+              return (
+                <article key={user.id} className={`p-4 flex flex-col gap-3 ${user.isBanned ? "opacity-65" : ""}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    {renderIdentity(user)}
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      {renderRole(user.role)}
+                      {renderStatus(user)}
+                    </div>
+                  </div>
+                  <dl className="grid grid-cols-3 gap-2 rounded-theme bg-surface-alt/40 border border-border/60 p-2.5 text-xs">
+                    <div>
+                      <dt className="text-text-dim">{t("aiPointsColumn")}</dt>
+                      <dd className={`flex items-center min-h-7 font-medium font-theme-mono tabular-nums wrap-anywhere ${pv.cls} ${pv.text.length > 9 ? "max-[360px]:text-[10px] tracking-tight" : ""}`}>
+                        {pv.text}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-text-dim">{t("inviteQuotaColumn")}</dt>
+                      <dd className="flex items-center min-h-7">{renderQuota(user)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-text-dim">{t("lastLogin")}</dt>
+                      <dd className="flex items-center min-h-7 text-text-muted tabular-nums">{formatRelative(lastLogins[user.id])}</dd>
+                    </div>
+                  </dl>
+                  {renderActions(user)}
+                </article>
+              );
+            })}
+          </div>
         </PaneTransition>
       </div>
 

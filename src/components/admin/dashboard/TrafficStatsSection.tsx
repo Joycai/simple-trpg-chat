@@ -4,7 +4,10 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Users, TrendingUp, Eye, BarChart2 } from "lucide-react";
 
-export type StatsRange = "day" | "week" | "month" | "3month" | "year";
+const ranges = {
+  day: "rangeDay", week: "rangeWeek", month: "rangeMonth", "3month": "range3month", year: "rangeYear",
+} as const;
+export type StatsRange = keyof typeof ranges;
 
 export interface StatsData {
   liveOnlineCount: number;
@@ -20,348 +23,229 @@ interface TrafficStatsSectionProps {
 
 export function TrafficStatsSection({ statsData, range, onRangeChange }: TrafficStatsSectionProps) {
   const t = useTranslations("admin");
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-
-  // SVG Chart Calculations
-  const points = statsData?.series || [];
-  const width = 600;
-  const height = 240;
-  const paddingLeft = 50;
-  const paddingRight = 50;
-  const paddingTop = 20;
-  const paddingBottom = 40;
-  const chartWidth = width - paddingLeft - paddingRight;
-  const chartHeight = height - paddingTop - paddingBottom;
-
-  const maxVisits = Math.max(...points.map((p) => p.visitCount), 5);
-  const maxPeak = Math.max(...points.map((p) => p.peakOnline), 5);
-
-  const roundUpMax = (val: number) => {
-    if (val <= 5) return 5;
-    if (val <= 10) return 10;
-    if (val <= 50) return Math.ceil(val / 10) * 10;
-    if (val <= 100) return Math.ceil(val / 20) * 20;
-    if (val <= 500) return Math.ceil(val / 50) * 50;
-    if (val <= 1000) return Math.ceil(val / 100) * 100;
-    return Math.ceil(val / 500) * 500;
-  };
-
-  const leftMax = roundUpMax(maxVisits);
-  const rightMax = roundUpMax(maxPeak);
-
-  const getCoords = (i: number, visit: number, peak: number) => {
-    if (points.length <= 1) {
-      return { x: paddingLeft + chartWidth / 2, yVisit: paddingTop + chartHeight / 2, yPeak: paddingTop + chartHeight / 2 };
-    }
-    const x = paddingLeft + (i / (points.length - 1)) * chartWidth;
-    const yVisit = height - paddingBottom - (visit / leftMax) * chartHeight;
-    const yPeak = height - paddingBottom - (peak / rightMax) * chartHeight;
-    return { x, yVisit, yPeak };
-  };
-
-  let visitPath = "";
-  let peakPath = "";
-  let visitAreaPath = "";
-  let peakAreaPath = "";
-
-  if (points.length > 0) {
-    const firstCoords = getCoords(0, points[0].visitCount, points[0].peakOnline);
-    visitPath = `M ${firstCoords.x} ${firstCoords.yVisit}`;
-    peakPath = `M ${firstCoords.x} ${firstCoords.yPeak}`;
-
-    for (let i = 1; i < points.length; i++) {
-      const coords = getCoords(i, points[i].visitCount, points[i].peakOnline);
-      visitPath += ` L ${coords.x} ${coords.yVisit}`;
-      peakPath += ` L ${coords.x} ${coords.yPeak}`;
-    }
-
-    const lastCoords = getCoords(points.length - 1, points[points.length - 1].visitCount, points[points.length - 1].peakOnline);
-    visitAreaPath = `${visitPath} L ${lastCoords.x} ${height - paddingBottom} L ${firstCoords.x} ${height - paddingBottom} Z`;
-    peakAreaPath = `${peakPath} L ${lastCoords.x} ${height - paddingBottom} L ${firstCoords.x} ${height - paddingBottom} Z`;
-  }
-
-  const gridLines = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-    const y = height - paddingBottom - ratio * chartHeight;
-    const leftLabel = Math.round(ratio * leftMax);
-    const rightLabel = Math.round(ratio * rightMax);
-    return { y, leftLabel, rightLabel };
-  });
-
-  const step = points.length > 0 ? Math.ceil(points.length / 6) : 1;
+  const counters = [
+    { label: t("liveOnline"), icon: Users, value: statsData?.liveOnlineCount, tint: "text-primary" },
+    { label: t("todayVisits"), icon: Eye, value: statsData?.today.visitCount, tint: "text-accent" },
+    { label: t("todayPeakOnline"), icon: TrendingUp, value: statsData?.today.peakOnline, tint: "text-success" },
+  ];
 
   return (
-    <section className="bg-surface p-5 theme-border border border-border rounded-theme shadow-lg flex flex-col gap-4 h-full">
+    <section aria-busy={!statsData} className="bg-surface p-4 sm:p-5 theme-border border border-border rounded-theme shadow-lg flex flex-col gap-4 h-full">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h3 className="font-bold text-text flex items-center gap-2 text-sm">
-          <BarChart2 className="w-4 h-4 text-accent" />
+        <h2 className="font-bold text-text flex items-center gap-2 text-sm">
+          <BarChart2 className="size-4 text-accent" aria-hidden />
           {t("trafficStats")}
-        </h3>
-        <div className="flex items-center gap-1 bg-surface-alt border border-border rounded-theme p-1">
-          {(["day", "week", "month", "3month", "year"] as const).map((r) => (
+        </h2>
+        <div className="overflow-x-auto no-scrollbar flex items-center gap-1 bg-surface-alt/70 border border-border rounded-theme p-1 max-w-full">
+          {(Object.keys(ranges) as StatsRange[]).map((r) => (
             <button
+              type="button"
               key={r}
+              aria-pressed={range === r}
               onClick={() => onRangeChange(r)}
-              className={`px-2.5 py-1 text-xs font-medium cursor-pointer transition rounded-theme ${
+              className={`shrink-0 whitespace-nowrap px-2.5 min-h-8 text-xs cursor-pointer rounded-theme transition-[color,background-color,transform] active:scale-[0.97] ${
                 range === r
-                  ? "bg-primary text-primary-foreground font-semibold shadow-[var(--theme-glow)]"
-                  : "text-text-muted hover:text-text hover:bg-bg/40"
+                  ? "bg-primary text-primary-foreground font-semibold"
+                  : "text-text-muted hover:text-text hover:bg-surface"
               }`}
             >
-              {t(`range${r.charAt(0).toUpperCase() + r.slice(1)}`)}
+              {t(ranges[r])}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Live Counters */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="p-3 bg-bg/30 border border-border/40 rounded-lg flex items-center gap-3">
-          <div className="p-2 rounded bg-primary/10 text-primary">
-            <Users className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-[10px] text-text-dim uppercase">{t("liveOnline")}</div>
-            <div className="text-lg font-bold font-mono text-primary">
-              {statsData ? statsData.liveOnlineCount : "..."}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {counters.map(({ label, icon: Icon, value, tint }) => (
+          <div key={label} className="flex flex-col justify-between gap-1 min-w-0 p-2 sm:px-3 bg-surface-alt/50 border border-border/60 rounded-theme">
+            <div className="flex items-center gap-1.5 text-[11px] text-text-muted">
+              <Icon className={`hidden sm:block size-3.5 shrink-0 ${tint}`} aria-hidden />
+              {label}
             </div>
-          </div>
-        </div>
-
-        <div className="p-3 bg-bg/30 border border-border/40 rounded-lg flex items-center gap-3">
-          <div className="p-2 rounded bg-accent/10 text-accent">
-            <Eye className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-[10px] text-text-dim uppercase">{t("todayVisits")}</div>
-            <div className="text-lg font-bold font-mono text-accent">
-              {statsData ? statsData.today.visitCount : "..."}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-3 bg-bg/30 border border-border/40 rounded-lg flex items-center gap-3">
-          <div className="p-2 rounded bg-success/10 text-success">
-            <TrendingUp className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-[10px] text-text-dim uppercase">{t("todayPeakOnline")}</div>
-            <div className="text-lg font-bold font-mono text-success">
-              {statsData ? statsData.today.peakOnline : "..."}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* SVG Chart */}
-      <div className="relative border border-border/60 bg-bg/20 rounded-lg p-2 overflow-visible">
-        <div className="flex justify-between text-[10px] text-text-muted px-2 mb-2">
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-accent" />
-            {t("visitCount")} (L)
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-success" />
-            {t("peakOnline")} (R)
-          </span>
-        </div>
-
-        {points.length > 0 ? (
-          <div className="relative w-full h-[240px]">
-            {/* Hover clears on leaving the whole chart, not per-column — keeps the
-                tooltip mounted while the cursor slides across, so its transform
-                transition can glide instead of remounting at each column. */}
-            <svg
-              viewBox={`0 0 ${width} ${height}`}
-              className="w-full h-full select-none overflow-visible"
-              onMouseLeave={() => setHoveredIdx(null)}
-            >
-              <defs>
-                <linearGradient id="visitGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="rgb(var(--theme-accent))" stopOpacity="0.25" />
-                  <stop offset="100%" stopColor="rgb(var(--theme-accent))" stopOpacity="0.0" />
-                </linearGradient>
-                <linearGradient id="peakGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="rgb(var(--theme-success))" stopOpacity="0.25" />
-                  <stop offset="100%" stopColor="rgb(var(--theme-success))" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-
-              {/* Grid lines */}
-              {gridLines.map((line, idx) => (
-                <g key={idx}>
-                  <line
-                    x1={paddingLeft}
-                    y1={line.y}
-                    x2={width - paddingRight}
-                    y2={line.y}
-                    stroke="currentColor"
-                    className="text-border/30"
-                    strokeDasharray="4 4"
-                  />
-                  {/* Left label (Visits) */}
-                  <text
-                    x={paddingLeft - 8}
-                    y={line.y + 3}
-                    textAnchor="end"
-                    className="text-[9px] fill-text-dim font-mono"
-                  >
-                    {line.leftLabel}
-                  </text>
-                  {/* Right label (Peak Online) */}
-                  <text
-                    x={width - paddingRight + 8}
-                    y={line.y + 3}
-                    textAnchor="start"
-                    className="text-[9px] fill-text-dim font-mono"
-                  >
-                    {line.rightLabel}
-                  </text>
-                </g>
-              ))}
-
-              {/* Areas */}
-              {visitAreaPath && <path d={visitAreaPath} fill="url(#visitGradient)" />}
-              {peakAreaPath && <path d={peakAreaPath} fill="url(#peakGradient)" />}
-
-              {/* Lines */}
-              {visitPath && (
-                <path
-                  d={visitPath}
-                  fill="none"
-                  stroke="currentColor"
-                  className="text-accent"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-              {peakPath && (
-                <path
-                  d={peakPath}
-                  fill="none"
-                  stroke="currentColor"
-                  className="text-success"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-
-              {/* Bottom X-axis Labels */}
-              {points.map((p, i) => {
-                if (i % step !== 0 && i !== points.length - 1) return null;
-                const coords = getCoords(i, p.visitCount, p.peakOnline);
-                return (
-                  <text
-                    key={i}
-                    x={coords.x}
-                    y={height - paddingBottom + 18}
-                    textAnchor="middle"
-                    className="text-[9px] fill-text-dim font-mono"
-                  >
-                    {p.label}
-                  </text>
-                );
-              })}
-
-              {/* Hover trigger areas & highlights */}
-              {points.map((p, i) => {
-                const coords = getCoords(i, p.visitCount, p.peakOnline);
-                const isHovered = hoveredIdx === i;
-                return (
-                  <g key={i}>
-                    {/* Vertical line indicator */}
-                    {isHovered && (
-                      <line
-                        x1={coords.x}
-                        y1={paddingTop}
-                        x2={coords.x}
-                        y2={height - paddingBottom}
-                        stroke="currentColor"
-                        className="text-border/60"
-                        strokeWidth={1}
-                        strokeDasharray="2 2"
-                      />
-                    )}
-
-                    {/* Interactive hover column */}
-                    <rect
-                      x={coords.x - chartWidth / Math.max(1, points.length - 1) / 2}
-                      y={paddingTop}
-                      width={chartWidth / Math.max(1, points.length - 1)}
-                      height={chartHeight}
-                      fill="transparent"
-                      className="cursor-pointer"
-                      onMouseEnter={() => setHoveredIdx(i)}
-                    />
-
-                    {/* Dot markers */}
-                    {(isHovered || points.length <= 15) && (
-                      <>
-                        <circle
-                          cx={coords.x}
-                          cy={coords.yVisit}
-                          r={isHovered ? 5.5 : 3.5}
-                          className="fill-accent stroke-surface transition-[r,stroke-width] duration-150"
-                          strokeWidth={isHovered ? 2 : 1}
-                        />
-                        <circle
-                          cx={coords.x}
-                          cy={coords.yPeak}
-                          r={isHovered ? 5.5 : 3.5}
-                          className="fill-success stroke-surface transition-[r,stroke-width] duration-150"
-                          strokeWidth={isHovered ? 2 : 1}
-                        />
-                      </>
-                    )}
-                  </g>
-                );
-              })}
-            </svg>
-
-            {/* Absolute HTML Tooltip */}
-            {hoveredIdx !== null && points[hoveredIdx] && (
-              <div
-                className="absolute left-0 top-0 pointer-events-none bg-surface/95 border border-border p-2 shadow-xl text-xs flex flex-col gap-1 rounded-theme z-20 transition-transform duration-150 whitespace-nowrap"
-                style={{
-                  // Positioned via transform, not left/top: gliding between
-                  // columns then transitions on the compositor instead of
-                  // triggering layout every frame. (Dropping backdrop-blur is
-                  // part of the same fix — a blur re-samples what's behind it
-                  // on every frame of movement, and at 95% surface opacity it
-                  // was invisible anyway.)
-                  transform: `translate3d(${Math.min(
-                    Math.max(10, getCoords(hoveredIdx, points[hoveredIdx].visitCount, points[hoveredIdx].peakOnline).x - 65),
-                    width - 140
-                  )}px, ${Math.max(
-                    10,
-                    Math.min(
-                      getCoords(hoveredIdx, points[hoveredIdx].visitCount, points[hoveredIdx].peakOnline).yVisit,
-                      getCoords(hoveredIdx, points[hoveredIdx].visitCount, points[hoveredIdx].peakOnline).yPeak
-                    ) - 75
-                  )}px, 0)`,
-                }}
-              >
-                <div className="font-bold border-b border-border/40 pb-0.5 mb-0.5 text-text">
-                  {points[hoveredIdx].label}
-                </div>
-                <div className="text-accent flex items-center gap-1.5 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-                  {t("visitCount")}: {points[hoveredIdx].visitCount}
-                </div>
-                <div className="text-success flex items-center gap-1.5 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-success" />
-                  {t("peakOnline")}: {points[hoveredIdx].peakOnline}
-                </div>
-              </div>
+            {value === undefined ? (
+              <div className="h-7 w-2/3 rounded bg-border/60 motion-safe:animate-pulse" />
+            ) : (
+              <div className={`text-lg font-bold tabular-nums [overflow-wrap:anywhere] ${tint}`}>{value}</div>
             )}
           </div>
+        ))}
+      </div>
+
+      <div className="mt-auto text-xs text-text-muted tabular-nums">
+        <div className="flex justify-between gap-2">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-accent" />{t("visitCount")}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-success" />{t("peakOnline")}
+          </span>
+        </div>
+        {statsData?.series.length ? (
+          <TrafficChart key={range} points={statsData.series} />
         ) : (
-          <div className="py-12 text-center text-text-dim text-xs">
-            {t("loadingChart")}
+          <div role="status" className="aspect-[5/2] flex flex-col justify-between px-4 py-5 motion-safe:animate-pulse">
+            <span className="sr-only">{t("loadingChart")}</span>
+            {[1, 2, 3, 4, 5].map((line) => (
+              <div key={line} className="flex items-center gap-2">
+                <div className="w-4 h-2 rounded bg-border/60" />
+                <div className="h-px flex-1 bg-border/60" />
+                <div className="w-4 h-2 rounded bg-border/60" />
+              </div>
+            ))}
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+const width = 600;
+const height = 240;
+const paddingX = 50;
+const paddingTop = 20;
+const baseline = height - 32;
+const chartWidth = width - 2 * paddingX;
+const chartHeight = baseline - paddingTop;
+
+function axisMax(value: number) {
+  if (value <= 5) return 5;
+  const step = value <= 50 ? 10 : value <= 100 ? 20 : value <= 500 ? 50 : value <= 1000 ? 100 : 500;
+  return Math.ceil(value / step) * step;
+}
+
+function TrafficChart({ points }: { points: StatsData["series"] }) {
+  const t = useTranslations("admin");
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const leftMax = axisMax(Math.max(...points.map((p) => p.visitCount)));
+  const rightMax = axisMax(Math.max(...points.map((p) => p.peakOnline)));
+  const columnWidth = chartWidth / Math.max(1, points.length - 1);
+  const coords = points.map(({ visitCount, peakOnline }, i) => ({
+    x: points.length === 1 ? width / 2 : paddingX + i * columnWidth,
+    yVisit: baseline - (visitCount / leftMax) * chartHeight,
+    yPeak: baseline - (peakOnline / rightMax) * chartHeight,
+  }));
+  const step = Math.ceil(points.length / 6);
+  const active = activeIdx === null ? null : points[activeIdx];
+  const point = activeIdx === null ? null : coords[activeIdx];
+  const leftPct = point ? (point.x / width) * 100 : 0;
+  const topPct = point ? (Math.min(point.yVisit, point.yPeak) / height) * 100 : 0;
+  const anchor = leftPct < 22 ? "translate-x-0" : leftPct > 78 ? "-translate-x-full" : "-translate-x-1/2";
+  const below = topPct < 52;
+  const readout = active && (
+    <>
+      <strong className="text-text">{active.label}</strong>
+      <span className="text-accent">{t("visitCount")} {active.visitCount}</span>
+      <span className="text-success">{t("peakOnline")} {active.peakOnline}</span>
+    </>
+  );
+
+  return (
+    <>
+      {/* Match the wrapper to the viewBox so SVG and HTML share the same origin and scale. */}
+      <div className="relative w-full aspect-[5/2]">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="block w-full h-full select-none touch-pan-y"
+          role="slider"
+          tabIndex={0}
+          aria-label={t("trafficStats")}
+          aria-valuemin={0}
+          aria-valuemax={points.length - 1}
+          aria-valuenow={activeIdx ?? 0}
+          aria-valuetext={active ? `${active.label} · ${t("visitCount")} ${active.visitCount} · ${t("peakOnline")} ${active.peakOnline}` : undefined}
+          onFocus={() => setActiveIdx((idx) => idx ?? 0)}
+          onBlur={() => setActiveIdx(null)}
+          onKeyDown={(e) => {
+            const idx = activeIdx ?? 0;
+            switch (e.key) {
+              case "ArrowRight": case "ArrowUp": setActiveIdx(Math.min(points.length - 1, idx + 1)); break;
+              case "ArrowLeft": case "ArrowDown": setActiveIdx(Math.max(0, idx - 1)); break;
+              case "Home": setActiveIdx(0); break;
+              case "End": setActiveIdx(points.length - 1); break;
+              default: return;
+            }
+            e.preventDefault();
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === "mouse") setActiveIdx(null);
+          }}
+        >
+          {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+            const y = baseline - ratio * chartHeight;
+            return (
+              <g key={ratio} className="text-[17px] sm:text-[12px] font-theme-mono">
+                <line x1={paddingX} y1={y} x2={width - paddingX} y2={y} className="stroke-border/60" strokeDasharray="4 4" />
+                <text x={paddingX - 8} y={y + 4} textAnchor="end" className="fill-accent">{Math.round(ratio * leftMax)}</text>
+                <text x={width - paddingX + 8} y={y + 4} className="fill-success">{Math.round(ratio * rightMax)}</text>
+              </g>
+            );
+          })}
+
+          {(["yVisit", "yPeak"] as const).map((key) => {
+            const line = coords.map((p) => `${p.x},${p[key]}`).join(" ");
+            return (
+              <g key={key} className={key === "yVisit" ? "text-accent" : "text-success"}>
+                <polygon points={`${coords[0].x},${baseline} ${line} ${coords[coords.length - 1].x},${baseline}`} fill="currentColor" fillOpacity={0.07} />
+                <polyline points={line} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+              </g>
+            );
+          })}
+
+          {coords.map(({ x, yVisit, yPeak }, i) => {
+            const selected = activeIdx === i;
+            const select = () => setActiveIdx(i);
+            const last = points.length - 1;
+            return (
+              <g key={i}>
+                {(i === last || (i % step === 0 && last - i >= step / 2)) && (
+                  <text
+                    x={x}
+                    y={baseline + 22}
+                    textAnchor="middle"
+                    className={`text-[17px] sm:text-[12px] fill-text-dim font-theme-mono ${i !== last && i % (step * 2) !== 0 ? "hidden sm:block" : ""}`}
+                  >
+                    {points[i].label}
+                  </text>
+                )}
+                {selected && (
+                  <line x1={x} y1={paddingTop} x2={x} y2={baseline} className="stroke-text-muted" strokeDasharray="3 3" />
+                )}
+                <g strokeWidth={selected ? 2 : 1} className="stroke-surface">
+                  <circle cx={x} cy={yVisit} r={selected ? 5.5 : 3.5} className="fill-accent" />
+                  <circle cx={x} cy={yPeak} r={selected ? 5.5 : 3.5} className="fill-success" />
+                </g>
+                <rect
+                  x={x - columnWidth / 2}
+                  y={paddingTop}
+                  width={columnWidth}
+                  height={chartHeight}
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onPointerEnter={select}
+                  onPointerMove={select}
+                  onPointerDown={(e) => {
+                    // Allow touch drags to enter the next column despite implicit pointer capture.
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+                    select();
+                  }}
+                  onClick={select}
+                />
+              </g>
+            );
+          })}
+        </svg>
+        {active && (
+          <div
+            className={`pointer-events-none absolute hidden sm:flex flex-col gap-1 rounded-theme border border-border bg-surface/95 shadow-xl p-2 w-max max-w-[44%] [overflow-wrap:anywhere] ${anchor} ${below ? "" : "-translate-y-full"}`}
+            style={{ left: `${leftPct}%`, top: `${below ? topPct + 4 : Math.max(4, topPct - 6)}%` }}
+          >
+            {readout}
+          </div>
+        )}
+      </div>
+      <div className="sm:hidden flex flex-wrap items-center justify-between gap-2 rounded-theme bg-surface-alt/60 px-2 py-2 text-[11px]">
+        {readout ?? <span className="mx-auto text-text-dim">{t("tapChartHint")}</span>}
+      </div>
+    </>
   );
 }

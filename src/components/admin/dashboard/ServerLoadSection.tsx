@@ -1,114 +1,76 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Database, Activity, Cpu, Clock, Laptop } from "lucide-react";
+import { Activity, Cpu, MemoryStick } from "lucide-react";
 import type { getServerLoadAction } from "@/app/actions/server-load";
-import { StatusBadge } from "./StatCards";
 
 type LoadData = Awaited<ReturnType<typeof getServerLoadAction>>;
 
-export function ServerLoadSection({ loadData }: { loadData: LoadData | null }) {
+export function ServerLoadSection({ loadData, dbType = "postgresql" }: { loadData: LoadData | null; dbType?: string }) {
   const t = useTranslations("admin");
+  const uptime = loadData?.uptime;
+  const metrics = [
+    { icon: Cpu, label: t("cpu"), pct: loadData?.cpuUsage, warning: 50, danger: 80 },
+    { icon: MemoryStick, label: t("memory"), pct: loadData?.memory.percentage, warning: 60, danger: 85,
+      detail: loadData && `${loadData.memory.used} / ${loadData.memory.total} GB` },
+  ];
+  const metadata = [
+    {
+      label: t("uptime"),
+      value: uptime && (
+        <>
+          {uptime.days > 0 && t("uptimeDays", { count: uptime.days })}
+          {t("uptimeHoursMinutes", { hours: uptime.hours, minutes: uptime.minutes })}
+        </>
+      ),
+    },
+    { label: t("processMemory"), value: loadData && `${loadData.processMemory} MB` },
+    { label: t("dbType"), value: dbType === "postgresql" ? "PostgreSQL" : "SQLite" },
+    { label: t("os"), value: loadData && `${loadData.os.platform} / ${loadData.os.arch}`, title: loadData?.os.release },
+  ];
 
   return (
-    <section className="bg-surface p-5 theme-border border border-border rounded-theme shadow-lg flex flex-col gap-4 h-full">
-      <div className="flex items-center justify-between">
-        <h3 className="font-bold text-text flex items-center gap-2 text-sm">
-          <Activity className="w-4 h-4 text-accent animate-pulse" />
-          {t("serverLoad")}
-        </h3>
-      </div>
-
-      {loadData ? (
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4">
-            {/* CPU Metric */}
-            <div className="p-3 bg-bg/40 border border-border/60 rounded-lg flex flex-col gap-2">
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-text-muted flex items-center gap-1">
-                  <Cpu className="w-3.5 h-3.5" />
-                  {t("cpu")}
-                </span>
-                <span className="text-text font-mono">{loadData.cpuUsage}%</span>
-              </div>
-              <div className="w-full bg-border/40 h-2 rounded-full overflow-hidden">
-                <div
-                  className={`h-full transition-[width] duration-300 rounded-full ${
-                    loadData.cpuUsage > 80
-                      ? "bg-danger"
-                      : loadData.cpuUsage > 50
-                      ? "bg-accent"
-                      : "bg-success"
-                  }`}
-                  style={{ width: `${loadData.cpuUsage}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Memory Metric */}
-            <div className="p-3 bg-bg/40 border border-border/60 rounded-lg flex flex-col gap-2">
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-text-muted flex items-center gap-1">
-                  <Database className="w-3.5 h-3.5" />
-                  {t("memory")}
-                </span>
-                <span className="text-text font-mono">
-                  {loadData.memory.used} GB / {loadData.memory.total} GB ({loadData.memory.percentage}%)
-                </span>
-              </div>
-              <div className="w-full bg-border/40 h-2 rounded-full overflow-hidden">
-                <div
-                  className={`h-full transition-[width] duration-300 rounded-full ${
-                    loadData.memory.percentage > 85
-                      ? "bg-danger"
-                      : loadData.memory.percentage > 60
-                      ? "bg-accent"
-                      : "bg-success"
-                  }`}
-                  style={{ width: `${loadData.memory.percentage}%` }}
-                />
-              </div>
-            </div>
+    <section aria-busy={!loadData} className="bg-surface theme-border border border-border rounded-theme shadow-lg p-5 flex flex-col gap-4 h-full">
+      <h2 className="font-bold text-text flex items-center gap-2 text-sm">
+        <Activity className="size-4 text-accent" aria-hidden />
+        {t("serverHealth")}
+      </h2>
+      {metrics.map(({ icon: Icon, label, pct, warning, danger, detail }) => (
+        <div key={label} className="my-auto space-y-2 text-xs tabular-nums">
+          <div className="flex flex-wrap justify-between items-center gap-1">
+            <span className="flex items-center gap-1.5 font-medium text-text-muted">
+              <Icon className="size-3.5" aria-hidden />
+              {label}
+            </span>
+            {pct === undefined ? (
+              <span className="h-4 w-10 rounded bg-border/60 motion-safe:animate-pulse" />
+            ) : (
+              <span className="font-semibold text-text">{pct}%</span>
+            )}
           </div>
-
-          <div className="grid grid-cols-1 gap-3">
-            <StatusBadge
-              label={t("uptime")}
-              value={
-                <span className="inline-flex items-center gap-1 font-mono text-xs">
-                  <Clock className="w-3.5 h-3.5 shrink-0 text-text-dim" />
-                  {loadData.uptime.days > 0 ? t("uptimeDays", { count: loadData.uptime.days }) : ""}
-                  {t("uptimeHoursMinutes", { hours: loadData.uptime.hours, minutes: loadData.uptime.minutes })}
-                </span>
-              }
-              accent="accent"
-            />
-            <StatusBadge
-              label={t("processMemory")}
-              value={
-                <span className="inline-flex items-center gap-1 font-mono text-xs">
-                  {loadData.processMemory} MB
-                </span>
-              }
-              accent="accent"
-            />
-            <StatusBadge
-              label={t("os")}
-              value={
-                <span className="inline-flex items-center gap-1 font-mono text-xs truncate" title={`${loadData.os.platform} (${loadData.os.release})`}>
-                  <Laptop className="w-3.5 h-3.5 shrink-0 text-text-dim" />
-                  {loadData.os.platform} ({loadData.os.arch})
-                </span>
-              }
-              accent="accent"
-            />
+          <div className="h-2 rounded-full overflow-hidden bg-surface-alt">
+            {pct === undefined ? (
+              <div className="h-full rounded-full bg-border/60 motion-safe:animate-pulse" />
+            ) : (
+              <div
+                className={`h-full rounded-full transition-[width] duration-300 ${pct > danger ? "bg-danger" : pct > warning ? "bg-warning" : "bg-success"}`}
+                style={{ width: `${pct}%` }}
+              />
+            )}
           </div>
+          {detail && <p className="text-right text-text-dim">{detail}</p>}
         </div>
-      ) : (
-        <div className="py-6 text-center text-text-dim text-xs animate-pulse">
-          {t("loadingMonitor")}
-        </div>
-      )}
+      ))}
+      <dl className="grid grid-cols-2 gap-2.5">
+        {metadata.map(({ label, value, title }) => (
+          <div key={label} className="p-3 rounded-theme bg-surface-alt/50 border border-border/60 min-w-0 flex flex-col gap-1.5">
+            <dt className="text-[11px] text-text-muted">{label}</dt>
+            <dd title={title} className="mt-auto text-xs font-semibold text-text tabular-nums [overflow-wrap:anywhere]">
+              {loadData ? value : <div className="h-4 w-3/4 rounded bg-border/60 motion-safe:animate-pulse" />}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

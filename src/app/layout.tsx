@@ -12,7 +12,14 @@ const SITE_DESCRIPTION =
   "A lightweight web-based TRPG tool for multi-player chat and dice rolling";
 
 export const viewport: Viewport = {
-  themeColor: "#0D1E28",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
+  ],
 };
 
 export async function generateMetadata(): Promise<Metadata> {

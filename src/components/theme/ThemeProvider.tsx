@@ -128,13 +128,29 @@ export function ThemeProvider({ children, siteTheme, userTheme, siteMode, userMo
   const activeMode = forcedMode ?? roomMode ?? mode;
   const resolvedMode = resolveMode(activeMode, systemDark);
 
-  // Apply theme + resolved mode to the <html> element.
+  // Read the header color only after both selectors match the active palette.
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", activeTheme);
-  }, [activeTheme]);
-  useEffect(() => {
     document.documentElement.setAttribute("data-mode", resolvedMode);
-  }, [resolvedMode]);
+
+    const styles = getComputedStyle(document.documentElement);
+    const value = styles.getPropertyValue("--theme-header-bg").trim()
+      || styles.getPropertyValue("--theme-bg").trim();
+    if (!value) return;
+    const color = value.startsWith("#") || value.startsWith("rgb(")
+      ? value
+      : `rgb(${value.split(/\s+/).join(", ")})`;
+
+    // Keep the server's media-specific fallbacks behind the first matching tag.
+    let meta = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-dynamic="true"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "theme-color";
+      meta.dataset.dynamic = "true";
+      document.head.prepend(meta);
+    }
+    meta.content = color;
+  }, [activeTheme, resolvedMode]);
 
   const setTheme = (newTheme: ThemeId) => {
     setThemeState(newTheme);

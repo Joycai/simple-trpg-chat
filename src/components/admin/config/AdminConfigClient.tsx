@@ -9,7 +9,7 @@ import { setSiteTheme, setSiteThemeMode } from "@/app/actions/theme";
 import { AdminFaviconConfig } from "./AdminFaviconConfig";
 import { useAsyncAction } from "@/lib/ui/useAsyncAction";
 import { DEFAULT_SENSITIVE_WORD_GROUPS } from "@/lib/security/sensitive-words-constants";
-import { THEME_LIST, getThemeName, THEME_MODES, type ThemeId, type ThemeMode } from "@/themes/types";
+import { THEME_LIST, getThemeName, getThemeDesc, THEME_MODES, type ThemeId, type ThemeMode } from "@/themes/types";
 
 interface AdminConfigClientProps {
   initialTitle: string;
@@ -53,17 +53,32 @@ export function AdminConfigClient({
   const router = useRouter();
 
   // Editable text/toggle config (saved together via the bottom bar).
-  const [title, setTitle] = useState(initialTitle);
-  const [icp, setIcp] = useState(initialIcp);
-  const [icpUrl, setIcpUrl] = useState(initialIcpUrl);
-  const [policeIcon, setPoliceIcon] = useState(initialPoliceIcon);
-  const [policeHtml, setPoliceHtml] = useState(initialPoliceHtml);
+  const [baseline, setBaseline] = useState({
+    title: initialTitle,
+    icp: initialIcp,
+    icpUrl: initialIcpUrl,
+    policeIcon: initialPoliceIcon,
+    policeHtml: initialPoliceHtml,
+    enabled: initialSensitiveEnabled,
+    customList: initialCustomWords,
+    registrationEnabled: initialRegistrationEnabled,
+    inviteQuota: initialInviteDefaultQuota,
+  });
+  const [draft, setDraft] = useState(baseline);
+  const { title, icp, icpUrl, policeIcon, policeHtml, enabled, customList, registrationEnabled, inviteQuota } = draft;
+  const isDirty =
+    title !== baseline.title ||
+    icp !== baseline.icp ||
+    icpUrl !== baseline.icpUrl ||
+    policeIcon !== baseline.policeIcon ||
+    policeHtml !== baseline.policeHtml ||
+    enabled !== baseline.enabled ||
+    customList.join("\n") !== baseline.customList.join("\n") ||
+    registrationEnabled !== baseline.registrationEnabled ||
+    inviteQuota !== baseline.inviteQuota;
+
   const policeIconInputRef = useRef<HTMLInputElement>(null);
-  const [enabled, setEnabled] = useState(initialSensitiveEnabled);
-  const [customList, setCustomList] = useState<string[]>(initialCustomWords);
   const [wordInput, setWordInput] = useState("");
-  const [registrationEnabled, setRegistrationEnabled] = useState(initialRegistrationEnabled);
-  const [inviteQuota, setInviteQuota] = useState(initialInviteDefaultQuota);
 
   const [msg, setMsg] = useState("");
   const [msgType, setMsgType] = useState<"success" | "error">("success");
@@ -79,14 +94,19 @@ export function AdminConfigClient({
   const themeSeq = useRef(0);
   const modeSeq = useRef(0);
 
+  const edit = (changes: Partial<typeof draft>) => {
+    setDraft((current) => ({ ...current, ...changes }));
+    setMsg("");
+  };
+
   const addWord = () => {
     const w = wordInput.trim();
     if (!w) return;
-    if (!customList.includes(w)) setCustomList([...customList, w]);
+    if (!customList.includes(w)) edit({ customList: [...customList, w] });
     setWordInput("");
   };
 
-  const removeWord = (w: string) => setCustomList(customList.filter((x) => x !== w));
+  const removeWord = (w: string) => edit({ customList: customList.filter((x) => x !== w) });
 
   const handlePoliceIconChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -101,7 +121,7 @@ export function AdminConfigClient({
     setMsg("");
 
     const reader = new FileReader();
-    reader.onload = () => setPoliceIcon(reader.result as string);
+    reader.onload = () => edit({ policeIcon: reader.result as string });
     reader.readAsDataURL(file);
   };
 
@@ -145,18 +165,35 @@ export function AdminConfigClient({
   const save = useAsyncAction(async () => {
     // Clamp the default invite quota to a sane 0–99 integer before saving.
     const quotaNum = Math.min(99, Math.max(0, Math.floor(Number(inviteQuota)) || 0));
+    const saved = {
+      ...draft,
+      title: title.trim(),
+      icp: icp.trim(),
+      icpUrl: icpUrl.trim(),
+      policeHtml: policeHtml.trim(),
+      inviteQuota: String(quotaNum),
+    };
     await updateSystemConfigBatch({
-      site_title: title.trim(),
-      site_icp: icp.trim(),
-      site_icp_url: icpUrl.trim(),
+      site_title: saved.title,
+      site_icp: saved.icp,
+      site_icp_url: saved.icpUrl,
       site_police_icon: policeIcon,
-      site_police_html: policeHtml.trim(),
+      site_police_html: saved.policeHtml,
       sensitive_words: customList.join("\n"),
       sensitive_words_enabled: enabled ? "1" : "0",
       invite_registration_enabled: registrationEnabled ? "1" : "0",
-      invite_default_quota: String(quotaNum),
+      invite_default_quota: saved.inviteQuota,
     });
-    setInviteQuota(String(quotaNum));
+    setBaseline(saved);
+    // Apply normalization only to fields that haven't changed during the request.
+    setDraft((current) => ({
+      ...current,
+      title: current.title === title ? saved.title : current.title,
+      icp: current.icp === icp ? saved.icp : current.icp,
+      icpUrl: current.icpUrl === icpUrl ? saved.icpUrl : current.icpUrl,
+      policeHtml: current.policeHtml === policeHtml ? saved.policeHtml : current.policeHtml,
+      inviteQuota: current.inviteQuota === inviteQuota ? saved.inviteQuota : current.inviteQuota,
+    }));
     router.refresh();
   }, {
     fallbackError: t("saveFailed"),
@@ -177,21 +214,13 @@ export function AdminConfigClient({
   };
 
   const handleReset = () => {
-    setTitle(initialTitle);
-    setIcp(initialIcp);
-    setIcpUrl(initialIcpUrl);
-    setPoliceIcon(initialPoliceIcon);
-    setPoliceHtml(initialPoliceHtml);
-    setEnabled(initialSensitiveEnabled);
-    setCustomList(initialCustomWords);
+    setDraft(baseline);
     setWordInput("");
-    setRegistrationEnabled(initialRegistrationEnabled);
-    setInviteQuota(initialInviteDefaultQuota);
     setMsg("");
   };
 
   const inputCls =
-    "w-full px-4 py-3 bg-input-bg border border-input-border rounded-theme text-sm text-text placeholder-text-dim outline-none focus:ring-1 focus:ring-primary focus:border-primary transition";
+    "w-full px-4 py-3 bg-input-bg border border-input-border rounded-theme text-base sm:text-sm min-h-[44px] text-text placeholder-text-dim outline-none focus:ring-1 focus:ring-primary focus:border-primary transition";
 
   return (
     <div className="flex flex-col gap-6">
@@ -203,7 +232,7 @@ export function AdminConfigClient({
 
       {/* Row: site info + favicon */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="bg-surface theme-border rounded-theme p-6 flex flex-col gap-5">
+        <section className="bg-surface theme-border rounded-theme border border-border shadow-lg p-5 sm:p-6 flex flex-col gap-5">
           <h3 className="font-bold text-text font-theme-display">{t("siteInfoTitle")}</h3>
 
           <div className="flex flex-col gap-2">
@@ -211,7 +240,7 @@ export function AdminConfigClient({
             <input
               type="text"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => edit({ title: e.target.value })}
               placeholder={t("siteTitlePlaceholder")}
               className={inputCls}
             />
@@ -222,7 +251,7 @@ export function AdminConfigClient({
             <input
               type="text"
               value={icp}
-              onChange={(e) => setIcp(e.target.value)}
+              onChange={(e) => edit({ icp: e.target.value })}
               placeholder={t("icpPlaceholder")}
               className={inputCls}
             />
@@ -236,7 +265,7 @@ export function AdminConfigClient({
             <input
               type="text"
               value={icpUrl}
-              onChange={(e) => setIcpUrl(e.target.value)}
+              onChange={(e) => edit({ icpUrl: e.target.value })}
               placeholder="https://beian.miit.gov.cn/"
               className={`${inputCls} font-theme-mono`}
             />
@@ -247,7 +276,7 @@ export function AdminConfigClient({
       </div>
 
       {/* Public security (公安) filing */}
-      <section className="bg-surface theme-border rounded-theme p-6 flex flex-col gap-5">
+      <section className="bg-surface theme-border rounded-theme border border-border shadow-lg p-5 sm:p-6 flex flex-col gap-5">
         <div>
           <h3 className="font-bold text-text font-theme-display">{t("policeTitle")}</h3>
           <p className="text-xs text-text-muted mt-1">{t("policeDesc")}</p>
@@ -255,7 +284,7 @@ export function AdminConfigClient({
 
         <div className="flex flex-col gap-2">
           <label className="text-xs text-text-muted">{t("policeIconLabel")}</label>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <div className="w-12 h-12 rounded-theme border border-border bg-surface-alt flex items-center justify-center overflow-hidden shrink-0">
               {policeIcon ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -280,7 +309,7 @@ export function AdminConfigClient({
             </button>
             {policeIcon && (
               <button
-                onClick={() => setPoliceIcon("")}
+                onClick={() => edit({ policeIcon: "" })}
                 className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-danger transition"
               >
                 <X className="w-3.5 h-3.5" />
@@ -298,7 +327,7 @@ export function AdminConfigClient({
           </div>
           <textarea
             value={policeHtml}
-            onChange={(e) => setPoliceHtml(e.target.value)}
+            onChange={(e) => edit({ policeHtml: e.target.value })}
             placeholder={t("policeHtmlPlaceholder")}
             rows={4}
             className={`${inputCls} font-theme-mono resize-y`}
@@ -307,7 +336,7 @@ export function AdminConfigClient({
       </section>
 
       {/* Default theme */}
-      <section className="bg-surface theme-border rounded-theme p-6 flex flex-col gap-5">
+      <section className="bg-surface theme-border rounded-theme border border-border shadow-lg p-5 sm:p-6 flex flex-col gap-5">
         <div>
           <h3 className="font-bold text-text font-theme-display">{t("defaultThemeTitle")}</h3>
           <p className="text-xs text-text-muted mt-1">{t("defaultThemeDesc")}</p>
@@ -322,28 +351,33 @@ export function AdminConfigClient({
                 <button
                   key={tmeta.id}
                   onClick={() => handleThemeChange(tmeta.id)}
-                  className={`flex items-center justify-between gap-3 px-4 py-3 rounded-theme border transition ${
+                  aria-pressed={active}
+                  aria-label={getThemeName(tmeta.id, locale)}
+                  className={`flex items-center gap-3 px-4 py-3 rounded-theme border text-left transition active:scale-[0.98] cursor-pointer ${
                     active
                       ? "border-primary/60 bg-primary/10 shadow-[var(--theme-glow)]"
                       : "border-border bg-surface-alt hover:bg-surface"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        active ? "border-primary" : "border-text-dim"
-                      }`}
-                    >
-                      {active && <span className="w-2 h-2 rounded-full bg-primary" />}
-                    </span>
-                    <span className={`text-sm truncate ${active ? "text-primary font-medium" : "text-text"}`}>
+                  <span
+                    className="w-7 h-7 rounded-full border-[3px] shrink-0"
+                    style={{ backgroundColor: tmeta.swatch.bg, borderColor: tmeta.swatch.border }}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-sm font-medium truncate ${active ? "text-primary" : "text-text"}`}>
                       {getThemeName(tmeta.id, locale)}
+                    </span>
+                    <span className="mt-0.5 line-clamp-2 text-[11px] text-text-dim">
+                      {getThemeDesc(tmeta.id, locale)}
                     </span>
                   </span>
                   <span
-                    className="w-3 h-3 rounded-full shrink-0 ring-1 ring-inset ring-white/20"
-                    style={{ backgroundColor: tmeta.swatch.border }}
-                  />
+                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                      active ? "border-primary" : "border-text-dim"
+                    }`}
+                  >
+                    {active && <span className="w-2 h-2 rounded-full bg-primary" />}
+                  </span>
                 </button>
               );
             })}
@@ -360,7 +394,8 @@ export function AdminConfigClient({
                 <button
                   key={m}
                   onClick={() => handleModeChange(m)}
-                  className={`flex flex-col items-center gap-2 px-4 py-4 rounded-theme border transition ${
+                  aria-pressed={active}
+                  className={`flex flex-col items-center justify-center gap-2 px-2 sm:px-4 py-4 rounded-theme border transition min-h-[72px] active:scale-[0.98] cursor-pointer ${
                     active
                       ? "border-primary/60 bg-primary/10 text-primary shadow-[var(--theme-glow)]"
                       : "border-border bg-surface-alt text-text-muted hover:bg-surface hover:text-text"
@@ -376,7 +411,7 @@ export function AdminConfigClient({
       </section>
 
       {/* Registration & invites */}
-      <section className="bg-surface theme-border rounded-theme p-6 flex flex-col gap-5">
+      <section className="bg-surface theme-border rounded-theme border border-border shadow-lg p-5 sm:p-6 flex flex-col gap-5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="p-2 bg-primary/10 text-primary rounded-theme shrink-0">
@@ -390,13 +425,14 @@ export function AdminConfigClient({
           <button
             role="switch"
             aria-checked={registrationEnabled}
-            onClick={() => setRegistrationEnabled(!registrationEnabled)}
-            className={`relative w-12 h-7 rounded-full transition-colors shrink-0 ${
+            aria-label={t("inviteRegTitle")}
+            onClick={() => edit({ registrationEnabled: !registrationEnabled })}
+            className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
               registrationEnabled ? "bg-primary shadow-[var(--theme-glow)]" : "bg-surface-alt border border-border"
             }`}
           >
             <span
-              className={`absolute top-1 left-1 w-5 h-5 rounded-full bg-white transition-transform ${
+              className={`absolute top-1 left-1 w-5 h-5 rounded-full bg-surface shadow transition-transform ${
                 registrationEnabled ? "translate-x-5" : ""
               }`}
             />
@@ -414,14 +450,14 @@ export function AdminConfigClient({
             max={99}
             step={1}
             value={inviteQuota}
-            onChange={(e) => setInviteQuota(e.target.value)}
-            className={`${inputCls} font-theme-mono`}
+            onChange={(e) => edit({ inviteQuota: e.target.value })}
+            className={`${inputCls} font-theme-mono tabular-nums`}
           />
         </div>
       </section>
 
       {/* Sensitive words */}
-      <section className="bg-surface theme-border rounded-theme p-6 flex flex-col gap-5">
+      <section className="bg-surface theme-border rounded-theme border border-border shadow-lg p-5 sm:p-6 flex flex-col gap-5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="p-2 bg-danger/10 text-danger rounded-theme shrink-0">
@@ -435,13 +471,14 @@ export function AdminConfigClient({
           <button
             role="switch"
             aria-checked={enabled}
-            onClick={() => setEnabled(!enabled)}
-            className={`relative w-12 h-7 rounded-full transition-colors shrink-0 ${
+            aria-label={t("sensitiveFilterTitle")}
+            onClick={() => edit({ enabled: !enabled })}
+            className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
               enabled ? "bg-primary shadow-[var(--theme-glow)]" : "bg-surface-alt border border-border"
             }`}
           >
             <span
-              className={`absolute top-1 left-1 w-5 h-5 rounded-full bg-white transition-transform ${
+              className={`absolute top-1 left-1 w-5 h-5 rounded-full bg-surface shadow transition-transform ${
                 enabled ? "translate-x-5" : ""
               }`}
             />
@@ -461,7 +498,7 @@ export function AdminConfigClient({
               }
             }}
             placeholder={t("sensitiveAddPlaceholder")}
-            className={`${inputCls} flex-1`}
+            className={`${inputCls} min-w-0 flex-1`}
           />
           <button
             onClick={addWord}
@@ -485,7 +522,7 @@ export function AdminConfigClient({
                 </button>
               </span>
             ))}
-            <span className="text-xs text-text-dim ml-1">{t("sensitiveCount", { count: customList.length })}</span>
+            <span className="text-xs text-text-dim ml-1 tabular-nums">{t("sensitiveCount", { count: customList.length })}</span>
           </div>
         )}
 
@@ -502,7 +539,7 @@ export function AdminConfigClient({
                 className="inline-flex items-center gap-1.5 text-xs bg-danger/5 border border-danger/20 text-danger/70 px-2.5 py-1.5 rounded-theme"
               >
                 {t(`swGroup_${g.key}`)}
-                <span className="text-[10px] text-text-dim font-theme-mono">{g.words.length}</span>
+                <span className="text-[10px] text-text-dim font-theme-mono tabular-nums">{g.words.length}</span>
               </span>
             ))}
           </div>
@@ -510,28 +547,42 @@ export function AdminConfigClient({
       </section>
 
       {/* Footer save bar */}
-      <div className="flex items-center justify-end gap-4 pb-2">
-        {msg && (
-          <span className={`text-xs font-semibold ${msgType === "success" ? "text-success" : "text-danger"}`}>
-            {msg}
-          </span>
-        )}
-        <button
-          onClick={handleReset}
-          disabled={saving}
-          className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text font-medium px-4 py-2.5 transition disabled:opacity-50"
-        >
-          <RotateCcw className="w-4 h-4" />
-          {t("resetBtn")}
-        </button>
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="inline-flex items-center gap-2 bg-primary hover:bg-primary-hover text-primary-foreground font-bold px-5 py-2.5 rounded-theme text-sm shadow-[var(--theme-glow)] transition disabled:opacity-50"
-        >
-          <Save className="w-4 h-4" />
-          {saving ? t("saving") : t("saveConfig")}
-        </button>
+      <div
+        className={`sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-theme border bg-surface transition-[border-color,box-shadow] ${
+          isDirty ? "border-primary/50 shadow-xl" : "border-border shadow-md"
+        }`}
+      >
+        <div role="status" className="text-xs empty:hidden">
+          {msg && (msgType === "error" || !isDirty) ? (
+            <span className={`font-semibold ${msgType === "success" ? "text-success" : "text-danger"}`}>
+              {msg}
+            </span>
+          ) : isDirty && (
+            <span className="flex items-center gap-2 text-text-muted">
+              <span className="w-2 h-2 rounded-full bg-warning motion-safe:animate-pulse" />
+              {t("unsavedChanges")}
+            </span>
+          )}
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            onClick={handleReset}
+            disabled={saving}
+            title={t("discardChanges")}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] text-sm text-text-muted hover:text-text hover:bg-surface-alt rounded-theme font-medium px-2 sm:px-4 py-2 transition active:scale-[0.97] cursor-pointer disabled:opacity-50"
+          >
+            <RotateCcw className="w-4 h-4 shrink-0" />
+            {t("resetBtn")}
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="inline-flex items-center justify-center gap-2 min-h-[40px] bg-primary hover:bg-primary-hover text-primary-foreground font-bold px-3 sm:px-5 py-2.5 rounded-theme text-sm shadow-[var(--theme-glow)] transition active:scale-[0.97] cursor-pointer disabled:opacity-50"
+          >
+            <Save className="w-4 h-4 shrink-0" />
+            {saving ? t("saving") : t("saveConfig")}
+          </button>
+        </div>
       </div>
     </div>
   );

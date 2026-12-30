@@ -16,7 +16,7 @@
   --theme-surface-alt: 241 245 249;
   --theme-border: 226 232 240;
   --theme-text: 15 23 42;
-  --theme-text-muted: 148 163 184;
+  --theme-text-muted: 71 85 105;
   --theme-text-dim: 100 116 139;
   --theme-primary: 37 99 235;
   --theme-primary-hover: 29 78 216;
@@ -129,4 +129,31 @@
 [data-theme="default"] .conv-tab.active {
   border-left-color: rgb(var(--theme-primary));
   background: linear-gradient(90deg, rgb(var(--theme-primary) / 0.10), transparent);
+}
+
+/* Login — soft light over a fine dot grid. */
+[data-theme="default"] .login-page-bg {
+  background-color: rgb(var(--theme-bg));
+  background-image:
+    radial-gradient(circle, rgb(var(--theme-text-muted) / 0.12) 0.8px, transparent 1px),
+    radial-gradient(65% 70% at 18% 8%, rgb(var(--theme-primary) / 0.11), transparent 75%),
+    radial-gradient(55% 60% at 90% 94%, rgb(var(--theme-accent) / 0.08), transparent 75%);
+  background-size: 20px 20px, auto, auto;
+}
+[data-theme="default"] .login-card.theme-border {
+  position: relative;
+  border-color: rgb(var(--theme-input-border));
+  box-shadow:
+    var(--theme-card-shadow),
+    0 20px 56px -16px rgb(var(--theme-primary) / 0.14);
+}
+[data-theme="default"] .login-card.theme-border::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(var(--theme-primary) / 0.75), transparent);
+  pointer-events: none;
 }

@@ -247,7 +247,7 @@
     inset 0 1px 0 rgba(255, 240, 200, 0.06) !important;
   position: relative;
   overflow: hidden; /* clip the scene band to the driftwood corners */
-  padding-top: 7.5rem;
+  padding-top: clamp(5.5rem, 26vw, 7.5rem);
 }
 /* top gold filigree line */
 [data-theme="cthulhu"] .login-card::before {

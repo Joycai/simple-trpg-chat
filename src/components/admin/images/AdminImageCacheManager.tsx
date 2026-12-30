@@ -67,6 +67,7 @@ export function AdminImageCacheManager({ initialStats }: { initialStats: ImageCa
 
   const { value, unit } = splitBytes(stats.totalBytes);
   const pct = stats.quotaBytes > 0 ? Math.min(100, (stats.totalBytes / stats.quotaBytes) * 100) : 0;
+  const quotaTint = pct >= 95 ? "bg-danger" : pct >= 80 ? "bg-warning" : "bg-gradient-to-r from-primary to-warning";
   const maxBytes = stats.rooms[0]?.bytes || 1;
 
   return (
@@ -83,7 +84,7 @@ export function AdminImageCacheManager({ initialStats }: { initialStats: ImageCa
         <button
           onClick={rescan}
           disabled={scanning}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-theme border border-border bg-surface text-text-muted hover:text-text hover:bg-surface-alt transition disabled:opacity-50 cursor-pointer shrink-0"
+          className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-theme border border-border bg-surface text-text-muted hover:text-text hover:bg-surface-alt transition active:scale-[0.97] disabled:opacity-50 cursor-pointer shrink-0"
         >
           <RefreshCw className={`w-4 h-4 ${scanning ? "animate-spin" : ""}`} />
           <span className="text-sm font-medium">{t("imageCacheRescan")}</span>
@@ -99,21 +100,28 @@ export function AdminImageCacheManager({ initialStats }: { initialStats: ImageCa
       {/* Summary + batch cleanup */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Usage summary */}
-        <section className="bg-surface p-5 theme-border border border-border rounded-theme shadow-lg flex flex-col justify-center gap-3">
-          <div className="flex items-end gap-2">
+        <section className="bg-surface p-5 theme-border border border-border rounded-theme shadow-lg flex flex-col justify-center gap-3 tabular-nums">
+          <div className="flex flex-wrap items-end gap-2">
             <span className="text-4xl font-bold font-theme-display text-primary leading-none">{value}</span>
             <span className="text-sm text-text-muted mb-0.5">{unit}</span>
             <span className="text-xs text-text-dim mb-1">
               / {formatBytes(stats.quotaBytes)} {t("imageCacheQuota")}
             </span>
+            {pct >= 80 && (
+              <span className={`mb-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                pct >= 95 ? "bg-danger/10 text-danger" : "bg-warning/10 text-warning"
+              }`}>
+                {t("quotaWarning")}
+              </span>
+            )}
           </div>
           <div className="w-full bg-border/40 h-2 rounded-full overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-primary to-warning transition-[width] duration-300"
+              className={`h-full rounded-full ${quotaTint} transition-[width] duration-300`}
               style={{ width: `${pct}%` }}
             />
           </div>
-          <div className="flex items-center gap-4 text-xs text-text-muted">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted">
             <span className="inline-flex items-center gap-1.5">
               <Images className="w-3.5 h-3.5 text-text-dim" />
               {t("imageCacheCount", { count: stats.totalCount })}
@@ -176,7 +184,7 @@ export function AdminImageCacheManager({ initialStats }: { initialStats: ImageCa
               className="mt-0.5 accent-danger cursor-pointer"
             />
             <span className="min-w-0">
-              <span className="block text-xs font-medium text-text">
+              <span className="block text-xs font-medium text-text tabular-nums">
                 {t("imageCacheIncludeBackgrounds", {
                   size: formatBytes(stats.backgrounds.totalBytes),
                 })}
@@ -192,13 +200,13 @@ export function AdminImageCacheManager({ initialStats }: { initialStats: ImageCa
 
       {/* Per-room table */}
       <section className="bg-surface theme-border border border-border rounded-theme shadow-lg overflow-hidden">
-        <div className="grid grid-cols-[1fr_auto_auto_1fr_auto_auto] items-center gap-4 px-5 py-3 border-b border-border text-[10px] text-text-dim uppercase tracking-widest">
+        <div className="hidden sm:grid sm:grid-cols-[minmax(0,1.5fr)_4.5rem_5.5rem_minmax(0,1fr)_5rem_5.5rem] items-center gap-4 px-5 py-3 border-b border-border bg-surface-alt/50 text-[10px] text-text-dim uppercase tracking-widest">
           <span>{t("imageCacheColRoom")}</span>
-          <span className="text-right w-16">{t("imageCacheColCount")}</span>
-          <span className="text-right w-20">{t("imageCacheColSize")}</span>
-          <span className="hidden sm:block" />
-          <span className="text-right hidden sm:block w-20">{t("imageCacheColEarliest")}</span>
-          <span className="text-right w-20">{t("imageCacheColAction")}</span>
+          <span className="text-right">{t("imageCacheColCount")}</span>
+          <span className="text-right">{t("imageCacheColSize")}</span>
+          <span />
+          <span className="text-right">{t("imageCacheColEarliest")}</span>
+          <span className="text-center">{t("imageCacheColAction")}</span>
         </div>
 
         {stats.rooms.length === 0 ? (
@@ -263,7 +271,7 @@ function CleanupButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`flex flex-col items-center justify-center gap-0.5 px-2 py-3 rounded-theme border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+      className={`flex flex-col items-center justify-center gap-0.5 min-h-[54px] px-2 py-3 rounded-theme border tabular-nums transition active:scale-[0.97] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
         danger
           ? "border-danger/50 bg-danger/5 text-danger hover:bg-danger/10"
           : "border-border bg-bg/30 text-text hover:bg-surface-alt hover:border-border"
@@ -273,7 +281,7 @@ function CleanupButton({
         {loading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
         {label}
       </span>
-      <span className={`text-[11px] font-mono ${danger ? "text-danger/80" : "text-text-dim"}`}>{size}</span>
+      <span className={`text-[11px] font-theme-mono ${danger ? "text-danger/80" : "text-text-dim"}`}>{size}</span>
     </button>
   );
 }
@@ -301,39 +309,67 @@ function RoomRow({
     ? new Date(room.earliestMs).toISOString().slice(5, 10) // MM-DD
     : "—";
 
+  const name = room.name ?? t("imageCacheRoomFallback", { id: room.roomId });
+  const size = formatBytes(room.bytes);
+  const roomLabel = (
+    <div className="min-w-0 truncate text-sm font-semibold text-text" title={name}>
+      {name}
+      {room.name != null && (
+        <span className="ml-2 text-xs text-text-dim font-theme-mono tabular-nums">#{room.roomId}</span>
+      )}
+    </div>
+  );
+  const usageBar = (
+    <div className="h-1.5 rounded-full bg-border/30 overflow-hidden">
+      <div
+        className={`h-full rounded-full ${tint}`}
+        style={{ width: `${Math.max(4, (room.bytes / maxBytes) * 100)}%` }}
+      />
+    </div>
+  );
+  const cleanToggle = (
+    <button
+      onClick={onToggle}
+      aria-expanded={expanded}
+      className={`inline-flex shrink-0 items-center justify-center gap-1 min-h-[38px] px-3 rounded-theme border text-xs font-medium active:scale-[0.97] transition cursor-pointer ${
+        expanded
+          ? "border-primary/50 bg-primary/10 text-primary"
+          : "border-danger/40 text-danger hover:bg-danger/10"
+      }`}
+    >
+      {t("imageCacheClean")}
+      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} />
+    </button>
+  );
+
   return (
     <div className="border-b border-border/60 last:border-b-0">
-      <div className="grid grid-cols-[1fr_auto_auto_1fr_auto_auto] items-center gap-4 px-5 py-4">
-        <div className="min-w-0">
-          <span className="text-sm font-semibold text-text truncate">
-            {room.name ?? t("imageCacheRoomFallback", { id: room.roomId })}
-          </span>
-          <span className="text-xs text-text-dim font-mono ml-2">#{room.roomId}</span>
+      <div className="hidden sm:grid sm:grid-cols-[minmax(0,1.5fr)_4.5rem_5.5rem_minmax(0,1fr)_5rem_5.5rem] items-center gap-4 px-5 py-4">
+        {roomLabel}
+        <span className="text-sm font-theme-mono tabular-nums text-text-muted text-right">{room.count}</span>
+        <span className="text-sm font-theme-mono tabular-nums text-primary text-right">{size}</span>
+        {usageBar}
+        <span className="text-xs font-theme-mono tabular-nums text-text-dim text-right">{earliest}</span>
+        {cleanToggle}
+      </div>
+
+      <div className="sm:hidden p-4 flex flex-col gap-2.5">
+        <div className="flex items-center justify-between gap-3">
+          {roomLabel}
+          <span className="font-theme-mono tabular-nums font-semibold text-primary shrink-0">{size}</span>
         </div>
-        <span className="text-sm font-mono text-text-muted text-right w-16">{room.count}</span>
-        <span className="text-sm font-mono text-primary text-right w-20">{formatBytes(room.bytes)}</span>
-        <div className="hidden sm:block bg-border/30 h-1.5 rounded-full overflow-hidden">
-          <div
-            className={`h-full rounded-full ${tint}`}
-            style={{ width: `${Math.max(4, (room.bytes / maxBytes) * 100)}%` }}
-          />
+        {usageBar}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-dim font-theme-mono tabular-nums">
+            <span>{t("imageCacheCount", { count: room.count })}</span>
+            <span>{t("imageCacheColEarliest")} {earliest}</span>
+          </div>
+          {cleanToggle}
         </div>
-        <span className="text-xs font-mono text-text-dim text-right hidden sm:block w-20">{earliest}</span>
-        <button
-          onClick={onToggle}
-          className={`inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-theme border text-xs font-medium transition cursor-pointer w-20 ${
-            expanded
-              ? "border-primary/50 bg-primary/10 text-primary"
-              : "border-danger/40 text-danger hover:bg-danger/10"
-          }`}
-        >
-          {t("imageCacheClean")}
-          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} />
-        </button>
       </div>
 
       {expanded && (
-        <div className="flex items-center flex-wrap gap-2.5 px-5 pb-4 -mt-1">
+        <div className="flex flex-wrap items-center gap-2 px-4 sm:px-5 pb-4">
           <span className="text-xs text-text-muted mr-1">{t("imageCacheCleanThisRoom")}</span>
           <RangeChip
             label={t("imageCache7d")}
@@ -382,7 +418,7 @@ function RangeChip({
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-theme border text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+      className={`inline-flex items-center gap-2 min-h-[38px] px-3 py-1.5 rounded-theme border text-xs tabular-nums transition active:scale-[0.97] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
         danger
           ? "border-danger/50 bg-danger/5 text-danger hover:bg-danger/10"
           : "border-border bg-bg/30 text-text hover:bg-surface-alt"
@@ -390,7 +426,7 @@ function RangeChip({
     >
       {loading && <RefreshCw className="w-3 h-3 animate-spin" />}
       <span className="font-medium">{label}</span>
-      <span className={`font-mono ${danger ? "text-danger/70" : "text-text-dim"}`}>· {size}</span>
+      <span className={`font-theme-mono ${danger ? "text-danger/70" : "text-text-dim"}`}>· {size}</span>
     </button>
   );
 }
